@@ -169,11 +169,17 @@
             <div><p class="eyebrow">LETTERS</p><h1>信箱</h1></div>
             <button class="small-button primary" id="newLetterBtn" type="button">写一封信</button>
           </header>
+          <div class="mailbox-hero">
+            <span class="mailbox-hero-mark" aria-hidden="true"><span class="icon icon-mail"></span></span>
+            <div class="mailbox-hero-copy"><strong>慢慢来信</strong><p id="letterSummary">共 0 封 · 没有未读</p></div>
+            <span class="mailbox-postmark" aria-hidden="true">POST</span>
+          </div>
+          <p class="data-note mailbox-note">主动来信已调低频率；写出的信有 35% 概率收到回信。</p>
           <div class="filter-row letter-filters">
             <select id="letterDirectionFilter" aria-label="按收发筛选信件"><option value="all">全部信件</option><option value="received">收到的</option><option value="sent">寄出的</option></select>
             <select id="letterCharacterFilter" aria-label="按角色筛选信件"><option value="all">全部角色</option></select>
           </div>
-          <div id="letterList" class="social-list"></div>
+          <div id="letterList" class="social-list letter-list"></div>
         </section>
 
         <section class="view standard-view" id="view-ledger" data-view="ledger" aria-label="账本">

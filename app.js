@@ -19,6 +19,7 @@
     cardGroupFilter: $("cardGroupFilter"),
     momentList: $("momentList"),
     letterList: $("letterList"),
+    letterSummary: $("letterSummary"),
     letterDirectionFilter: $("letterDirectionFilter"),
     letterCharacterFilter: $("letterCharacterFilter"),
     gringottsBalance: $("gringottsBalance"),
@@ -96,6 +97,11 @@
     messageBatch: "整批聊天记录"
   };
   const avatarColors = ["#9bafc5", "#c695ad", "#a99abf", "#91ad9e", "#c6a18e", "#8ea9b4"];
+  const LETTER_REPLY_CHANCE = 35;
+  const LETTER_CADENCE_VERSION = 1;
+  const PROACTIVE_LETTER_CHANCE = 8;
+  const PROACTIVE_LETTER_GLOBAL_COOLDOWN = 3 * 24 * 60 * 60 * 1000;
+  const PROACTIVE_LETTER_CHARACTER_COOLDOWN = 7 * 24 * 60 * 60 * 1000;
   const assetUrls = new Map();
   const replyTimers = new Map();
   const quizTimers = new Map();
@@ -1067,8 +1073,11 @@
   }
 
   function letterMarkup(letter) {
-    const direction = letter.direction === "sent" ? `寄给 ${socialName(letter.characterId)}` : `${socialName(letter.characterId)} 寄来`;
-    return `<article class="letter-card ${letter.read ? "" : "is-unread"}"><button class="letter-open" type="button" data-view-letter="${esc(letter.id)}"><span class="letter-meta">${esc(direction)} · ${esc(formatFullTime(letter.createdAt))}${letter.read ? "" : " · 未读"}</span><strong>${esc(letter.text.slice(0, 100) || "一封带图片的信")}</strong><span class="letter-kind">${letter.kind === "reply" ? "回信" : letter.kind === "proactive" ? "主动来信" : letter.direction === "sent" ? "寄出的信" : "来信"}${letter.assetId ? " · 含图片" : ""}</span></button><button class="text-button muted" type="button" data-delete-letter="${esc(letter.id)}">删除</button></article>`;
+    const name = socialName(letter.characterId);
+    const initial = [...String(name).trim()][0] || "信";
+    const direction = letter.direction === "sent" ? `寄给 ${name}` : `${name} 寄来`;
+    const kind = letter.kind === "reply" ? "回信" : letter.kind === "proactive" ? "主动来信" : letter.direction === "sent" ? "寄出的信" : "来信";
+    return `<article class="letter-card ${letter.read ? "" : "is-unread"} letter-${letter.direction === "sent" ? "sent" : "received"}"><button class="letter-open" type="button" data-view-letter="${esc(letter.id)}"><span class="letter-card-head"><span class="letter-sender-mark" aria-hidden="true">${esc(initial)}</span><span class="letter-address"><b>${esc(direction)}</b><small>${esc(formatFullTime(letter.createdAt))}</small></span>${letter.read ? '<span class="letter-stamp" aria-hidden="true">POST</span>' : '<span class="letter-unread">新信</span>'}</span><span class="letter-preview">${esc(letter.text.slice(0, 140) || "一封带图片的信")}</span><span class="letter-card-foot"><span class="letter-kind">${kind}${letter.assetId ? " · 含图片" : ""}</span><span class="letter-read-hint">展开 ›</span></span></button><button class="letter-delete" type="button" data-delete-letter="${esc(letter.id)}" aria-label="删除这封信" title="删除这封信">×</button></article>`;
   }
 
   function renderLetters() {
@@ -1077,7 +1086,10 @@
     els.letterCharacterFilter.value = [...els.letterCharacterFilter.options].some(option => option.value === before) ? before : "all";
     const direction = els.letterDirectionFilter.value;
     const characterId = els.letterCharacterFilter.value;
-    const letters = activeLetters().filter(letter => (direction === "all" || letter.direction === direction) && (characterId === "all" || letter.characterId === characterId));
+    const allLetters = activeLetters();
+    const unread = allLetters.filter(letter => !letter.read).length;
+    els.letterSummary.textContent = `共 ${allLetters.length} 封 · ${unread ? `${unread} 封未读` : "没有未读"}`;
+    const letters = allLetters.filter(letter => (direction === "all" || letter.direction === direction) && (characterId === "all" || letter.characterId === characterId));
     els.letterList.innerHTML = letters.length
       ? letters.map(letterMarkup).join("")
       : emptyState("mail", "这个信箱还空着", activeCharacters().length ? "写一封信寄出去，回信会按概率和延迟来到这里。" : "先新建一个角色，才有可以寄信的人。", activeCharacters().length ? "new-letter" : "new-character", activeCharacters().length ? "写一封信" : "新建角色");
@@ -1112,7 +1124,7 @@
         <label class="field"><span>信里的话</span><textarea id="letterText" maxlength="8000" placeholder="慢慢写，信会替你送到。"></textarea></label>
         <input type="hidden" id="letterAssetId">
         <div class="inline-buttons"><button class="small-button" id="letterImageBtn" type="button">附一张图片</button><button class="text-button muted" id="letterImageRemoveBtn" type="button">移除</button></div>
-        <p class="data-note" id="letterImageNote">寄出后有80%概率收到回信，回信会在1～480分钟内到来。</p>
+        <p class="data-note" id="letterImageNote">寄出后有${LETTER_REPLY_CHANCE}%概率收到回信，回信会在1～480分钟内到来。</p>
         <div class="form-actions"><button class="small-button" id="cancelLetterBtn" type="button">取消</button><button class="small-button primary" type="submit">寄出</button></div>
       </form>`);
     $("letterImageBtn").addEventListener("click", () => chooseSocialImage(id => {
@@ -1122,7 +1134,7 @@
     }, "letter"));
     $("letterImageRemoveBtn").addEventListener("click", () => {
       $("letterAssetId").value = "";
-      $("letterImageNote").textContent = "寄出后有80%概率收到回信，回信会在1～480分钟内到来。";
+      $("letterImageNote").textContent = `寄出后有${LETTER_REPLY_CHANCE}%概率收到回信，回信会在1～480分钟内到来。`;
     });
     $("cancelLetterBtn").addEventListener("click", closeSheet);
     $("letterForm").addEventListener("submit", async event => {
@@ -1152,8 +1164,12 @@
       await persist();
     }
     renderAll();
+    const name = socialName(letter.characterId);
+    const initial = [...String(name).trim()][0] || "信";
+    const direction = letter.direction === "sent" ? `寄给 ${name}` : `${name} 寄来`;
+    const kind = letter.kind === "reply" ? "回信" : letter.kind === "proactive" ? "主动来信" : letter.direction === "sent" ? "寄出的信" : "来信";
     openSheet(letter.kind === "reply" ? "一封回信" : letter.direction === "sent" ? "寄出的信" : "收到的信", `
-      <div class="letter-detail"><p class="letter-meta">${esc(letter.direction === "sent" ? `寄给 ${socialName(letter.characterId)}` : `${socialName(letter.characterId)} 寄来`)} · ${esc(formatFullTime(letter.createdAt))}</p><p class="letter-body">${esc(letter.text)}</p>${letter.assetId ? `<button class="social-image" type="button" data-view-image="${esc(letter.assetId)}"><img data-image-asset="${esc(letter.assetId)}" alt="信件图片"></button>` : ""}${letter.replyTo ? `<p class="data-note">这是一封回信。</p>` : ""}</div>`);
+      <div class="letter-detail"><article class="letter-paper"><header class="letter-card-head"><span class="letter-sender-mark" aria-hidden="true">${esc(initial)}</span><span class="letter-address"><b>${esc(direction)}</b><small>${esc(formatFullTime(letter.createdAt))}</small></span><span class="letter-stamp" aria-hidden="true">POST</span></header><div class="letter-paper-rule"></div><p class="letter-body">${esc(letter.text)}</p>${letter.assetId ? `<button class="social-image letter-detail-image" type="button" data-view-image="${esc(letter.assetId)}"><img data-image-asset="${esc(letter.assetId)}" alt="信件图片"></button>` : ""}<footer class="letter-paper-foot"><span>${kind}</span><span>慢慢读，不急着回</span></footer></article></div>`);
     hydrateImages(els.sheetBody);
   }
 
@@ -1271,7 +1287,7 @@
   }
 
   function schedulePartnerReply(characterId, letterId) {
-    if (Math.random() * 100 < 80) queueReaction("letterReply", (1 + Math.random() * 479) * 60000, { characterId, letterId });
+    if (Math.random() * 100 < LETTER_REPLY_CHANCE) queueReaction("letterReply", (1 + Math.random() * 479) * 60000, { characterId, letterId });
   }
 
   async function flushSocialQueue() {
@@ -1304,10 +1320,27 @@
     return next.getTime();
   }
 
+  function nextLetterCheck(initial = false) {
+    const minimumHours = initial ? 12 : 24;
+    return Date.now() + (minimumHours + Math.random() * 24) * 60 * 60000;
+  }
+
+  function canDeliverProactiveLetter(characterId, now = Date.now()) {
+    let latestGlobal = 0;
+    let latestCharacter = 0;
+    for (const letter of state.letters) {
+      if (letter.deletedAt || letter.direction !== "received" || letter.kind !== "proactive") continue;
+      latestGlobal = Math.max(latestGlobal, letter.createdAt || 0);
+      if (letter.characterId === characterId) latestCharacter = Math.max(latestCharacter, letter.createdAt || 0);
+    }
+    return now - latestGlobal >= PROACTIVE_LETTER_GLOBAL_COOLDOWN && now - latestCharacter >= PROACTIVE_LETTER_CHARACTER_COOLDOWN;
+  }
+
   async function socialTick() {
     if (!state) return;
     let dirty = await flushSocialQueue();
     const now = Date.now();
+    const resetLetterSchedule = state.settings.letterCadenceVersion !== LETTER_CADENCE_VERSION;
     for (const character of activeCharacters()) {
       const id = character.id;
       if (typeof state.settings.nextMomentAtBy[id] !== "number") {
@@ -1319,15 +1352,18 @@
         const delivered = today < 2 && Math.random() * 100 < 35 ? deliverProactiveMoment(id) : false;
         state.settings.nextMomentAtBy[id] = today + (delivered ? 1 : 0) >= 2 ? nextSocialDay() : now + (90 + Math.random() * 390) * 60000;
       }
-      if (typeof state.settings.nextLetterAtBy[id] !== "number") {
-        state.settings.nextLetterAtBy[id] = now + (1 + Math.random() * 59) * 60000;
+      if (resetLetterSchedule || typeof state.settings.nextLetterAtBy[id] !== "number") {
+        state.settings.nextLetterAtBy[id] = nextLetterCheck(true);
         dirty = true;
       } else if (now >= state.settings.nextLetterAtBy[id]) {
         dirty = true;
-        const today = state.letters.filter(letter => !letter.deletedAt && letter.characterId === id && letter.kind === "proactive" && localDayKey(new Date(letter.createdAt)) === localDayKey()).length;
-        const delivered = today < 1 && Math.random() * 100 < 60 ? deliverCharacterLetter(id, "proactive") : false;
-        state.settings.nextLetterAtBy[id] = today + (delivered ? 1 : 0) >= 1 ? nextSocialDay() : now + (1 + Math.random() * 59) * 60000;
+        if (canDeliverProactiveLetter(id, now) && Math.random() * 100 < PROACTIVE_LETTER_CHANCE) deliverCharacterLetter(id, "proactive");
+        state.settings.nextLetterAtBy[id] = nextLetterCheck();
       }
+    }
+    if (resetLetterSchedule) {
+      state.settings.letterCadenceVersion = LETTER_CADENCE_VERSION;
+      dirty = true;
     }
     for (const conversation of activeConversations().filter(item => item.type === "private")) {
       const id = conversation.id;
@@ -1596,13 +1632,20 @@
     const entries = activeLedgerEntries().filter(entry => !account || entry.accountId === account.id);
     if (!entries.length) return;
     const scope = account ? `账户「${account.name}」的` : "全部账户的";
-    const approved = await confirmAction("一键清空记账流水？", `${scope}${entries.length} 笔收入与支出都会被删除，所有账户的初始余额和其他账户流水保留。清空前会自动留一份完整快照。`, "清空流水", true);
+    const approved = await confirmAction("一键清空记账流水？", `${scope}${entries.length} 笔收入与支出都会被删除，当前余额会转为新的初始余额，因此清空前后余额不变。其他账户的流水不受影响，清空前会自动留一份完整快照。`, "清空流水", true);
     if (!approved) return;
     await ZikaDB.createSnapshot(state, account ? `清空${account.name}流水前` : "清空账本流水前");
+    const affectedIds = new Set(entries.map(entry => entry.accountId));
+    const now = Date.now();
+    for (const item of activeLedgerAccounts()) {
+      if (!affectedIds.has(item.id)) continue;
+      item.openingBalance = ledgerBalance(item.id);
+      item.updatedAt = now;
+    }
     state.ledgerEntries = account ? state.ledgerEntries.filter(entry => entry.accountId !== account.id) : [];
     await persist();
     renderAll();
-    toast(account ? `「${account.name}」的流水已清空，其他账户未改动` : "记账流水已清空，初始余额仍然保留", 3200);
+    toast(account ? `「${account.name}」的流水已清空，余额保持不变` : "记账流水已清空，余额保持不变，可以从头记账了", 3200);
   }
 
   function renderMine() {
