@@ -124,6 +124,7 @@
             <button class="is-active" id="cardLibraryTab" type="button" role="tab" aria-selected="true" data-library-kind="card">字卡</button>
             <button id="dictionaryLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="dictionary">词典</button>
             <button id="emojiLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="emoji">emoji</button>
+            <button id="kaomojiLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="kaomoji">颜文字</button>
             <button id="stickerLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="sticker">表情包</button>
             <button id="imageLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="image">图片</button>
             <button id="knowledgeLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="knowledge">知识库</button>
@@ -185,7 +186,7 @@
         <section class="view standard-view" id="view-ledger" data-view="ledger" aria-label="账本">
           <header class="view-header">
             <div><p class="eyebrow">GRINGOTTS LEDGER</p><h1>账本</h1></div>
-            <button class="small-button primary" id="newLedgerEntryBtn" type="button">记一笔</button>
+            <div class="header-actions"><button class="small-button" id="newLedgerTransferBtn" type="button">转账</button><button class="small-button primary" id="newLedgerEntryBtn" type="button">记一笔</button></div>
           </header>
           <div class="segmented ledger-tabs" role="tablist" aria-label="账本板块">
             <button class="is-active" id="gringottsTabBtn" type="button" role="tab" aria-selected="true" data-ledger-tab="gringotts">古灵阁</button>
@@ -283,7 +284,7 @@
               </button>
               <button class="feature-setting-row" id="callStatsBtn" type="button">
                 <span class="feature-setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h3l1.5 4-2 1.5a15 15 0 0 0 6 6L17 12l4 1.5v3c0 2-1.5 4-4 4C9 20 4 15 3.5 7 3.5 4.5 5 3 7 3Z"/><path d="M15 4v4M19 4v4M14 6h7"/></svg></span>
-                <span class="feature-setting-copy"><strong>通话记录与统计</strong><small>来电、去电与分角色时长</small></span>
+                <span class="feature-setting-copy"><strong>通话统计</strong><small>总计、接通与分角色时长</small></span>
                 <span class="feature-setting-arrow" aria-hidden="true">›</span>
               </button>
             </div>

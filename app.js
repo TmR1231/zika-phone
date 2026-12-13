@@ -106,6 +106,8 @@
   const replyTimers = new Map();
   const quizTimers = new Map();
   const typingNames = new Map();
+  const typingJobCounts = new Map();
+  const replyQueueEnds = new Map();
   const recentCards = new Map();
   const modalTempAssets = new Set();
   let state = null;
@@ -224,6 +226,10 @@
     return activeCards("emoji").filter(card => isCardEnabled(card) && (card.characterId === null || card.characterId === characterId));
   }
 
+  function kaomojiCardsForCharacter(characterId) {
+    return activeCards("kaomoji").filter(card => isCardEnabled(card) && (card.characterId === null || card.characterId === characterId));
+  }
+
   function mediaCardsForCharacter(kind, characterId) {
     return activeCards(kind).filter(card => isCardEnabled(card) && card.assetId && (card.characterId === null || card.characterId === characterId));
   }
@@ -233,7 +239,7 @@
   }
 
   function libraryNoun() {
-    return ({ card: "字卡", dictionary: "词条", emoji: "emoji", sticker: "表情包", image: "图片", knowledge: "知识字卡" })[libraryKind] || "字卡";
+    return ({ card: "字卡", dictionary: "词条", emoji: "emoji", kaomoji: "颜文字", sticker: "表情包", image: "图片", knowledge: "知识字卡" })[libraryKind] || "字卡";
   }
 
   function isImageLibrary(kind = libraryKind) {
@@ -817,12 +823,19 @@
     return `<label class="gate-control" title="启用或禁用，不会删除${libraryNoun()}"><input type="checkbox" data-card-gate="${type}" data-gate-key="${esc(key)}" data-partial="${partial}" aria-label="${esc(label)}" ${allEnabled ? "checked" : ""}><span class="gate-track" aria-hidden="true"></span><span class="gate-count">${enabledCount}/${cards.length}</span></label>`;
   }
 
+  function formatCardTranslation(card) {
+    const translation = String(card?.translation || "").trim();
+    if (!translation) return "";
+    const language = String(card?.translationLanguage || "").trim();
+    return `${language ? `（${language}）` : ""}${translation}`;
+  }
+
   function cardLibraryItem(card, compact = false) {
     const enabled = isCardEnabled(card);
     const kind = card.kind || "card";
     const content = isImageLibrary(kind)
       ? `<button class="library-image-button" type="button" data-view-image="${esc(card.assetId)}" aria-label="放大${kind === "sticker" ? "表情包" : "图片"}"><img class="library-image" data-image-asset="${esc(card.assetId)}" alt="${esc(card.text || libraryNoun())}"></button><p class="card-media-name">${esc(card.text || "未命名")}</p>`
-      : `<p class="card-text ${kind === "emoji" ? "emoji-card-text" : ""}" ${compact ? `data-expand-card-text="${esc(card.id)}" title="点一下展开或收起全文"` : ""}>${esc(card.text)}</p>`;
+      : `<p class="card-text ${kind === "emoji" ? "emoji-card-text" : kind === "kaomoji" ? "kaomoji-card-text" : ""}" ${compact ? `data-expand-card-text="${esc(card.id)}" title="点一下展开或收起全文"` : ""}>${esc(card.text)}</p>${kind === "card" && card.translation ? `<p class="card-translation">${esc(formatCardTranslation(card))}</p>` : ""}`;
     const shared = !compact && card.characterId === null ? '<span class="soft-tag shared">公用</span>' : "";
     return `<article class="card-item ${isImageLibrary(kind) ? "media-card-item" : ""} ${enabled ? "" : "is-disabled"}">${content}<div class="card-meta"><div class="card-tags">${shared}${enabled ? "" : '<span class="soft-tag disabled-tag">已禁用</span>'}</div><div class="card-actions"><button type="button" data-toggle-card-enabled="${esc(card.id)}">${enabled ? compact ? "停用" : "禁用" : "启用"}</button><button type="button" data-edit-card="${esc(card.id)}">编辑</button><button type="button" data-delete-card="${esc(card.id)}">删除</button></div></div></article>`;
   }
@@ -835,7 +848,7 @@
       if (owner === "shared" && card.characterId !== null) return false;
       if (owner !== "all" && owner !== "shared" && card.characterId !== owner) return false;
       if (group !== "all" && (card.group || "默认") !== group) return false;
-      if (keyword && !`${card.title || ""} ${card.text} ${card.source || ""} ${card.group}`.toLocaleLowerCase().includes(keyword)) return false;
+      if (keyword && !`${card.title || ""} ${card.text} ${card.translation || ""} ${card.translationLanguage || ""} ${card.source || ""} ${card.group}`.toLocaleLowerCase().includes(keyword)) return false;
       return true;
     }).sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -865,12 +878,13 @@
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-selected", String(active));
     });
-    const titles = { card: "字卡仓库", dictionary: "词典仓库", emoji: "emoji 仓库", sticker: "表情包仓库", image: "图片仓库", knowledge: "知识库" };
+    const titles = { card: "字卡仓库", dictionary: "词典仓库", emoji: "emoji 仓库", kaomoji: "颜文字仓库", sticker: "表情包仓库", image: "图片仓库", knowledge: "知识库" };
     const descriptions = {
       card: "字卡按归属与分组整理；点分组旁的「＋ 批量」，就能一行一句直接添加。",
-      dictionary: "词典遵循多字卡总闸，可混入符合条件的短字卡；每条回复独立判定，可拼进同一句话或逐卡连发，emoji 与媒体不会混入。",
+      dictionary: "词典遵循多字卡总闸，可混入符合条件的短字卡；每条回复独立判定，可拼进同一句话或逐卡连发，emoji、颜文字与媒体不会混入。",
       emoji: "emoji 会按每个会话的概率跟在文字或图片配文后面，不参与词典拼接。",
-      sticker: "表情包可以单独发送，也可以带一句字卡配文；支持 PNG、JPG、WebP 和 GIF 动图。",
+      kaomoji: "颜文字会按每个会话的独立概率跟在普通字卡或图片配文后面，不参与词典拼接。",
+      sticker: "表情包可以单独发送、带字卡配文，也可以按概率与普通字卡同发；支持 PNG、JPG、WebP 和 GIF 动图。",
       image: "图片先于表情包判定，可以单独发送或带配文；原图随完整 JSON 备份一起导出。",
       knowledge: "保存标题、选填出处和正文；角色主动私聊时只发标题小卡片，点开后看完整内容。普通回复和群聊不会抽取。"
     };
@@ -1422,9 +1436,10 @@
     return `${safe < 0 ? "-" : ""}¥${Math.abs(safe).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  function ledgerTotals(entries) {
+  function ledgerTotals(entries, includeTransfers = false) {
     const cents = { income: 0, expense: 0 };
     for (const entry of entries) {
+      if (!includeTransfers && entry.transferId) continue;
       const amount = Math.round(Number(entry.amount) * 100);
       if (!Number.isFinite(amount) || amount <= 0) continue;
       cents[entry.type === "income" ? "income" : "expense"] += amount;
@@ -1444,7 +1459,7 @@
     const accounts = activeLedgerAccounts().filter(account => accountId === "all" || account.id === accountId);
     const opening = accounts.reduce((sum, account) => sum + (Math.round(Number(account.openingBalance) * 100) || 0), 0);
     const entries = activeLedgerEntries().filter(entry => accountId === "all" || entry.accountId === accountId);
-    const totals = ledgerTotals(entries);
+    const totals = ledgerTotals(entries, true);
     return (opening + Math.round(totals.income * 100) - Math.round(totals.expense * 100)) / 100;
   }
 
@@ -1498,9 +1513,12 @@
     els.ledgerEntryList.innerHTML = sorted.length ? sorted.map(entry => {
       const income = entry.type === "income";
       const occurredAt = entry.occurredAt || entry.createdAt;
-      const label = entry.note || (income ? "收入" : "支出");
       const accountName = ledgerAccountById(entry.accountId)?.name || "默认账户";
-      return `<article class="ledger-entry"><div class="ledger-entry-copy"><strong>${esc(label)}</strong><small>${esc(localDayKey(new Date(occurredAt)))} · ${esc(accountName)} · ${income ? "收入" : "支出"}</small></div><strong class="ledger-entry-amount ${income ? "income" : "expense"}">${income ? "+" : "−"}${esc(formatMoney(entry.amount))}</strong><button class="ledger-entry-delete" type="button" data-delete-ledger-entry="${esc(entry.id)}" aria-label="删除这条流水" title="删除这条流水">×</button></article>`;
+      const transferAccountName = ledgerAccountById(entry.transferAccountId)?.name || "另一个账户";
+      const transferLabel = income ? `从${transferAccountName}转入` : `转账至${transferAccountName}`;
+      const label = entry.note || (entry.transferId ? transferLabel : income ? "收入" : "支出");
+      const kindLabel = entry.transferId ? (income ? "转入" : "转出") : income ? "收入" : "支出";
+      return `<article class="ledger-entry"><div class="ledger-entry-copy"><strong>${esc(label)}</strong><small>${esc(localDayKey(new Date(occurredAt)))} · ${esc(accountName)} · ${kindLabel}</small></div><strong class="ledger-entry-amount ${income ? "income" : "expense"}">${income ? "+" : "−"}${esc(formatMoney(entry.amount))}</strong><button class="ledger-entry-delete" type="button" data-delete-ledger-entry="${esc(entry.id)}" aria-label="删除这条流水" title="删除这条流水">×</button></article>`;
     }).join("") : `<div class="ledger-empty">${ledgerSelectedAccount === "all" ? "还没有流水。点右上角「记一笔」，写下第一笔收入或支出吧。" : "这个账户还没有流水，点右上角「记一笔」就能添加。"}</div>`;
   }
 
@@ -1616,33 +1634,107 @@
     });
   }
 
+  function openLedgerTransferForm() {
+    const accounts = activeLedgerAccounts();
+    if (accounts.length < 2) {
+      toast("先新建第二个账户，就能记录账户之间的转账了");
+      return;
+    }
+    const selectedFrom = ledgerSelectedAccount !== "all" && ledgerAccountById(ledgerSelectedAccount) ? ledgerSelectedAccount : accounts[0].id;
+    const selectedTo = accounts.find(account => account.id !== selectedFrom)?.id || accounts[1].id;
+    openSheet("账户间转账", `
+      <form class="form-stack" id="ledgerTransferForm">
+        <label class="field"><span>转出账户</span><select id="ledgerTransferFrom" required>${accounts.map(account => `<option value="${esc(account.id)}" ${account.id === selectedFrom ? "selected" : ""}>${esc(account.name)} · ${esc(formatMoney(ledgerBalance(account.id)))}</option>`).join("")}</select></label>
+        <label class="field"><span>转入账户</span><select id="ledgerTransferTo" required>${accounts.map(account => `<option value="${esc(account.id)}" ${account.id === selectedTo ? "selected" : ""}>${esc(account.name)} · ${esc(formatMoney(ledgerBalance(account.id)))}</option>`).join("")}</select></label>
+        <label class="field"><span>金额（元）</span><input id="ledgerTransferAmount" type="number" min="0.01" max="999999999.99" step="0.01" inputmode="decimal" placeholder="1000.00" required></label>
+        <label class="field"><span>日期</span><input id="ledgerTransferDate" type="date" value="${esc(ledgerSelectedDate || localDayKey())}" required></label>
+        <label class="field"><span>备注（可选）</span><input id="ledgerTransferNote" maxlength="60" placeholder="例如：基金转到微信"></label>
+        <p class="data-note">保存后会生成转出、转入两条关联流水，只改变两个账户的余额，不计入收入与支出统计。删除任一条会同时删除另一条。</p>
+        <div class="form-actions"><button class="small-button" id="cancelLedgerTransferBtn" type="button">取消</button><button class="small-button primary" id="saveLedgerTransferBtn" type="submit">保存转账</button></div>
+      </form>`);
+    const fromSelect = $("ledgerTransferFrom");
+    const toSelect = $("ledgerTransferTo");
+    const syncTargetOptions = () => {
+      for (const option of toSelect.options) option.disabled = option.value === fromSelect.value;
+      if (toSelect.value === fromSelect.value) toSelect.value = [...toSelect.options].find(option => !option.disabled)?.value || "";
+    };
+    fromSelect.addEventListener("change", syncTargetOptions);
+    syncTargetOptions();
+    $("cancelLedgerTransferBtn").addEventListener("click", closeSheet);
+    $("ledgerTransferForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const from = ledgerAccountById(fromSelect.value);
+      const to = ledgerAccountById(toSelect.value);
+      if (!from || !to || from.id === to.id) {
+        toast("请选择两个不同的账户");
+        return;
+      }
+      const amount = parseMoneyInput($("ledgerTransferAmount").value);
+      if (amount === null) {
+        toast("请输入大于 0 的有效金额，最多保留两位小数");
+        return;
+      }
+      const dateValue = $("ledgerTransferDate").value;
+      const occurredAt = new Date(`${dateValue}T12:00:00`).getTime();
+      if (!dateValue || !Number.isFinite(occurredAt)) {
+        toast("请选择转账日期");
+        return;
+      }
+      $("saveLedgerTransferBtn").disabled = true;
+      const now = Date.now();
+      const transferId = uid("ledger-transfer");
+      const note = clampText($("ledgerTransferNote").value, 60);
+      state.ledgerEntries.push(
+        { id: uid("ledger"), accountId: from.id, type: "expense", amount, note, occurredAt, createdAt: now, updatedAt: now, transferId, transferAccountId: to.id },
+        { id: uid("ledger"), accountId: to.id, type: "income", amount, note, occurredAt, createdAt: now, updatedAt: now, transferId, transferAccountId: from.id }
+      );
+      ledgerSelectedDate = localDayKey(new Date(occurredAt));
+      ledgerSelectedMonth = ledgerSelectedDate.slice(0, 7);
+      await persist();
+      await closeSheet();
+      renderAll();
+      toast(`已从「${from.name}」转出 ${formatMoney(amount)} 到「${to.name}」`);
+    });
+  }
+
   async function deleteLedgerEntry(id) {
     const entry = activeLedgerEntries().find(item => item.id === id);
     if (!entry) return;
-    const approved = await confirmAction("删除这条流水？", `${entry.note || (entry.type === "income" ? "收入" : "支出")} · ${formatMoney(entry.amount)}。删除后余额和日／月统计会同步更新。`, "删除流水", true);
+    const linked = entry.transferId ? activeLedgerEntries().filter(item => item.transferId === entry.transferId) : [entry];
+    const description = entry.transferId
+      ? `这笔 ${formatMoney(entry.amount)} 的转账会同时删除转出、转入两条流水，两个账户的余额会一起恢复。`
+      : `${entry.note || (entry.type === "income" ? "收入" : "支出")} · ${formatMoney(entry.amount)}。删除后余额和日／月统计会同步更新。`;
+    const approved = await confirmAction(entry.transferId ? "删除这笔转账？" : "删除这条流水？", description, entry.transferId ? "删除转账" : "删除流水", true);
     if (!approved) return;
-    state.ledgerEntries = state.ledgerEntries.filter(item => item.id !== id);
+    const ids = new Set(linked.map(item => item.id));
+    state.ledgerEntries = state.ledgerEntries.filter(item => !ids.has(item.id));
     await persist();
     renderAll();
-    toast("这条流水已删除");
+    toast(entry.transferId ? "这笔转账已删除" : "这条流水已删除");
   }
 
   async function clearLedger() {
     const account = ledgerSelectedAccount === "all" ? null : ledgerAccountById(ledgerSelectedAccount);
-    const entries = activeLedgerEntries().filter(entry => !account || entry.accountId === account.id);
-    if (!entries.length) return;
+    const selectedEntries = activeLedgerEntries().filter(entry => !account || entry.accountId === account.id);
+    if (!selectedEntries.length) return;
+    const transferIds = new Set(selectedEntries.map(entry => entry.transferId).filter(Boolean));
+    const entries = account ? activeLedgerEntries().filter(entry => entry.accountId === account.id || transferIds.has(entry.transferId)) : selectedEntries;
     const scope = account ? `账户「${account.name}」的` : "全部账户的";
-    const approved = await confirmAction("一键清空记账流水？", `${scope}${entries.length} 笔收入与支出都会被删除，当前余额会转为新的初始余额，因此清空前后余额不变。其他账户的流水不受影响，清空前会自动留一份完整快照。`, "清空流水", true);
+    const detail = account
+      ? `${scope}${selectedEntries.length} 笔流水会被删除，关联转账会成对处理。相关账户的当前余额会转为新的初始余额，清空前后余额不变。清空前会自动留一份完整快照。`
+      : `${scope}${entries.length} 笔流水都会被删除，当前余额会转为新的初始余额，因此清空前后余额不变。清空前会自动留一份完整快照。`;
+    const approved = await confirmAction("一键清空记账流水？", detail, "清空流水", true);
     if (!approved) return;
     await ZikaDB.createSnapshot(state, account ? `清空${account.name}流水前` : "清空账本流水前");
     const affectedIds = new Set(entries.map(entry => entry.accountId));
+    const entryIds = new Set(entries.map(entry => entry.id));
     const now = Date.now();
     for (const item of activeLedgerAccounts()) {
       if (!affectedIds.has(item.id)) continue;
       item.openingBalance = ledgerBalance(item.id);
       item.updatedAt = now;
     }
-    state.ledgerEntries = account ? state.ledgerEntries.filter(entry => entry.accountId !== account.id) : [];
+    state.ledgerEntries = account ? state.ledgerEntries.filter(entry => !entryIds.has(entry.id)) : [];
     await persist();
     renderAll();
     toast(account ? `「${account.name}」的流水已清空，余额保持不变` : "记账流水已清空，余额保持不变，可以从头记账了", 3200);
@@ -1769,7 +1861,7 @@
         <input type="hidden" id="characterAvatarId" value="${esc(character.avatarId)}">
         <label class="field"><span>名字</span><input id="characterName" maxlength="20" required value="${esc(character.name)}" placeholder="ta叫什么名字"></label>
         <p class="data-note">名字下方的状态会从预设池自动随机切换，不需要手动选择。</p>
-        <label class="toggle-field"><input id="characterUsePublicCards" type="checkbox" ${character.usePublicCards === false ? "" : "checked"}><span><strong>使用公用字卡</strong><small>关闭后，这个角色只使用自己的专属字卡；公用词典、emoji、表情包和图片不受影响。</small></span></label>
+        <label class="toggle-field"><input id="characterUsePublicCards" type="checkbox" ${character.usePublicCards === false ? "" : "checked"}><span><strong>使用公用字卡</strong><small>关闭后，这个角色只使用自己的专属字卡；公用词典、emoji、颜文字、表情包和图片不受影响。</small></span></label>
         <div class="field-grid">
           <label class="field"><span>纪念日（选填）</span><input id="characterAnniversaryDate" type="date" value="${esc(character.anniversaryDate || "")}"></label>
           <label class="field"><span>关系文案</span><select id="characterAnniversaryType"><option value="partner" ${character.anniversaryType === "friend" ? "" : "selected"}>我们已经在一起…天</option><option value="friend" ${character.anniversaryType === "friend" ? "selected" : ""}>我们已经成为朋友…天</option></select></label>
@@ -1992,7 +2084,7 @@
   }
 
   function cardOwnerOptions(selected, kind = libraryKind) {
-    const noun = ({ card: "字卡", dictionary: "词条", emoji: "emoji", sticker: "表情包", image: "图片" })[kind] || "字卡";
+    const noun = ({ card: "字卡", dictionary: "词条", emoji: "emoji", kaomoji: "颜文字", sticker: "表情包", image: "图片" })[kind] || "字卡";
     return `<option value="shared">公用${noun}</option>` + activeCharacters().map(character => `<option value="${esc(character.id)}">${esc(character.name)}专属</option>`).join("") + `<option value="__selected__" hidden selected></option>`;
   }
 
@@ -2131,15 +2223,18 @@
       return;
     }
     const kind = requestedKind;
-    const noun = kind === "dictionary" ? "词条" : kind === "emoji" ? "emoji" : "字卡";
-    const maxLength = kind === "dictionary" ? 60 : kind === "emoji" ? 24 : 4000;
+    const noun = kind === "dictionary" ? "词条" : kind === "emoji" ? "emoji" : kind === "kaomoji" ? "颜文字" : "字卡";
+    const maxLength = kind === "dictionary" ? 60 : kind === "emoji" ? 24 : kind === "kaomoji" ? 80 : 4000;
     const card = existing || draft || { text: "", characterId: null, group: "默认", kind };
     const selectedOwner = card.characterId || "shared";
     openSheet(existing ? `编辑${noun}` : `新建${noun}`, `
       <form class="form-stack" id="cardForm">
         <label class="field"><span>归属</span><select id="cardOwner">${cardOwnerOptions(selectedOwner, kind)}</select><small>公用${noun}会进入所有角色的回复池，专属${noun}只给当前角色。</small></label>
         <label class="field"><span>分组</span><input id="cardGroup" maxlength="20" value="${esc(card.group || "默认")}" placeholder="默认"></label>
-        <label class="field"><span>${noun}内容</span><textarea id="cardText" maxlength="${maxLength}" required placeholder="${kind === "dictionary" ? "一个词语或短句" : kind === "emoji" ? "一个或几个 emoji，例如 🥺🥺" : "一句ta会说的话"}">${esc(card.text)}</textarea></label>
+        <label class="field"><span>${noun}内容</span><textarea id="cardText" maxlength="${maxLength}" required placeholder="${kind === "dictionary" ? "一个词语或短句" : kind === "emoji" ? "一个或几个 emoji，例如 🥺🥺" : kind === "kaomoji" ? "一条颜文字，例如 (⸝⸝ᵕᴗᵕ⸝⸝)" : "一句ta会说的话"}">${esc(card.text)}</textarea></label>
+        ${kind === "card" ? `
+          <label class="field"><span>译文（可选）</span><textarea id="cardTranslation" maxlength="4000" rows="2" placeholder="例如：我爱你">${esc(card.translation || "")}</textarea><small>角色发送这张字卡时，译文会作为第二行小字跟在原文下面。</small></label>
+          <label class="field"><span>原文语言（可选）</span><input id="cardTranslationLanguage" maxlength="20" value="${esc(card.translationLanguage || "")}" placeholder="例如：英语、日语"><small>填写后会显示为「（英语）我爱你」；留空则只显示译文。</small></label>` : ""}
         <div class="form-actions">
           <button class="small-button" id="cancelCardBtn" type="button">取消</button>
           <button class="small-button primary" id="saveCardBtn" type="submit">保存${noun}</button>
@@ -2154,6 +2249,8 @@
       const text = clampText($("cardText").value, maxLength);
       const characterId = owner.value === "shared" ? null : owner.value;
       const group = clampText($("cardGroup").value, 20) || "默认";
+      const translation = kind === "card" ? clampText($("cardTranslation").value, 4000) : "";
+      const translationLanguage = kind === "card" ? clampText($("cardTranslationLanguage").value, 20) : "";
       if (!text) {
         toast(`${noun}内容不能空着`);
         return;
@@ -2173,8 +2270,8 @@
       }
       $("saveCardBtn").disabled = true;
       const now = Date.now();
-      if (existing) Object.assign(existing, { text, characterId, group, kind, updatedAt: now });
-      else state.cards.push({ id: uid(kind === "dictionary" ? "dictionary" : "card"), kind, text, characterId, group, createdAt: now, updatedAt: now, deletedAt: null });
+      if (existing) Object.assign(existing, { text, characterId, group, kind, translation, translationLanguage, updatedAt: now });
+      else state.cards.push({ id: uid(kind === "dictionary" ? "dictionary" : "card"), kind, text, characterId, group, translation, translationLanguage, createdAt: now, updatedAt: now, deletedAt: null });
       await persist();
       await closeSheet();
       renderAll();
@@ -2188,8 +2285,8 @@
       return;
     }
     const kind = libraryKind;
-    const noun = kind === "dictionary" ? "词条" : kind === "emoji" ? "emoji" : "字卡";
-    const maxLength = kind === "dictionary" ? 60 : kind === "emoji" ? 24 : 4000;
+    const noun = kind === "dictionary" ? "词条" : kind === "emoji" ? "emoji" : kind === "kaomoji" ? "颜文字" : "字卡";
+    const maxLength = kind === "dictionary" ? 60 : kind === "emoji" ? 24 : kind === "kaomoji" ? 80 : 4000;
     const fixed = Boolean(target);
     const fixedOwner = fixed && target.owner !== "shared" ? characterById(target.owner) : null;
     const targetName = fixed ? `${fixed ? (target.owner === "shared" ? `公用${noun}` : `${fixedOwner?.name || "未知角色"}专属`) : ""} · ${target.group}` : "";
@@ -2617,7 +2714,7 @@
   async function deleteCard(id) {
     const card = state.cards.find(item => item.id === id && !item.deletedAt);
     if (!card) return;
-    const noun = ({ dictionary: "词条", emoji: "emoji", sticker: "表情包", image: "图片", knowledge: "知识字卡" })[card.kind] || "字卡";
+    const noun = ({ dictionary: "词条", emoji: "emoji", kaomoji: "颜文字", sticker: "表情包", image: "图片", knowledge: "知识字卡" })[card.kind] || "字卡";
     const approved = await confirmAction(`删除这张${noun}？`, "它会先进入回收站，不会直接消失。", "移到回收站");
     if (!approved) return;
     await moveCardsToTrash([card]);
@@ -3166,13 +3263,38 @@
     renderTyping();
   }
 
+  function quizType(quiz) {
+    return ["choice", "rating", "text"].includes(quiz?.type) ? quiz.type : "choice";
+  }
+
+  function quizHasAnswer(quiz) {
+    return Boolean(quiz?.answeredAt);
+  }
+
   function quizMarkup(message) {
     const quiz = message.quiz;
+    const type = quizType(quiz);
+    const answered = quizHasAnswer(quiz);
     const responder = characterById(quiz.responderId);
-    const status = quiz.answer
-      ? `${esc(responder?.name || "对方")}选了「${esc(quiz.answer)}」`
-      : "等待对方作答…";
-    return `<div class="quiz-card ${quiz.answer ? "is-answered" : ""}"><div class="quiz-heading"><span>问卷</span><small>${quiz.answer ? "已作答" : "待作答"}</small></div><p class="quiz-question">${esc(message.text)}</p><div class="quiz-options">${quiz.options.map(option => `<span class="quiz-option ${quiz.answer === option ? "is-picked" : ""}">${esc(option)}${quiz.answer === option ? '<span aria-hidden="true"> ✓</span>' : ""}</span>`).join("")}</div><p class="quiz-status">${status}</p></div>`;
+    const name = esc(responder?.name || "对方");
+    const labels = { choice: "选择问卷", rating: "满意度问卷", text: "文字问卷" };
+    let body = "";
+    let status = "";
+    if (type === "rating") {
+      const score = Number(quiz.answer);
+      body = `<div class="quiz-rating" aria-label="${answered ? `对方给出 ${score} 分` : "1 到 10 分，等待作答"}">${Array.from({ length: 10 }, (_, index) => index + 1).map(value => `<span class="quiz-score ${answered && score === value ? "is-picked" : ""}">${value}</span>`).join("")}</div>`;
+      status = answered ? `${name}给了 <strong>${score} 分</strong>` : "等待对方给出 1～10 分…";
+    } else if (type === "text") {
+      body = answered ? `<p class="quiz-text-answer">${esc(quiz.answer)}</p>` : "";
+      const cardCount = Math.max(1, Number(quiz.answerCardCount) || 1);
+      status = answered
+        ? `${name}${cardCount > 1 ? `拼了 ${cardCount} 张字卡回答` : "抽了 1 张字卡回答"}`
+        : quiz.error ? esc(quiz.error) : "等待对方从字卡库作答…";
+    } else {
+      body = `<div class="quiz-options">${(quiz.options || []).map(option => `<span class="quiz-option ${answered && quiz.answer === option ? "is-picked" : ""}">${esc(option)}${answered && quiz.answer === option ? '<span aria-hidden="true"> ✓</span>' : ""}</span>`).join("")}</div>`;
+      status = answered ? `${name}选了「${esc(quiz.answer)}」` : "等待对方作答…";
+    }
+    return `<div class="quiz-card ${answered ? "is-answered" : ""}"><div class="quiz-heading"><span>${labels[type]}</span><small>${answered ? "已作答" : "待作答"}</small></div><p class="quiz-question">${esc(message.text)}</p>${body}<p class="quiz-status">${status}</p></div>`;
   }
 
   function knowledgeMessageText(message) {
@@ -3207,7 +3329,8 @@
       ? { name: state.settings.meName || "我", avatarId: state.settings.meAvatarId, color: "#c695ad" }
       : character || { name: message.senderName || "角色", avatarId: "", color: colorFor(message.senderName) };
     const sender = conversation.type === "group" && !mine ? `<span class="message-sender">${esc(character?.name || message.senderName || "角色")}</span>` : "";
-    const image = message.assetId ? `<div class="message-bubble image-only"><button class="message-image-button" type="button" data-view-image="${esc(message.assetId)}" aria-label="放大${message.mediaKind === "sticker" ? "表情包" : "图片"}"><img class="message-image" data-image-asset="${esc(message.assetId)}" alt="${message.mediaKind === "sticker" ? "聊天表情包" : "聊天图片"}"></button></div>` : "";
+    const isSticker = message.mediaKind === "sticker";
+    const image = message.assetId ? `<div class="message-bubble image-only${isSticker ? " sticker-only" : ""}"><button class="message-image-button" type="button" data-view-image="${esc(message.assetId)}" aria-label="放大${isSticker ? "表情包" : "图片"}"><img class="message-image${isSticker ? " sticker-image" : ""}" data-image-asset="${esc(message.assetId)}" alt="${isSticker ? "聊天表情包" : "聊天图片"}"></button></div>` : "";
     const quote = message.quoteText ? `<div class="message-quote">${esc(message.quoteText)}</div>` : "";
     const quiz = message.quiz ? quizMarkup(message) : "";
     const knowledgeCard = message.knowledgeId ? `<button class="knowledge-message-card" type="button" data-open-knowledge="${esc(message.id)}"><span>知识字卡</span><strong>《${esc(message.knowledgeTitle || "未命名")}》</strong>${message.knowledgeSource ? `<small>出自：${esc(message.knowledgeSource)}</small>` : ""}<span class="knowledge-message-open">点开复习 ›</span></button>` : "";
@@ -3220,7 +3343,7 @@
       : message.special === "read"
       ? `<div class="message-bubble read-receipt">${esc(message.text || "已读不回")}</div>`
       : message.knowledgeId ? `<div class="message-bubble knowledge-message-bubble">${quote}${esc(knowledgeMessageText(message))}${knowledgeCard}</div>`
-      : message.text && !message.quiz ? `<div class="message-bubble ${message.assetId ? "message-caption" : ""}">${quote}${esc(message.text)}${sourceTags}</div>` : "";
+      : message.text && !message.quiz ? `<div class="message-bubble ${message.assetId ? "message-caption" : ""}">${quote}${esc(message.text)}${message.translation ? `<span class="message-translation">${esc(message.translation)}</span>` : ""}${sourceTags}</div>` : "";
     const note = message.note ? `<div class="message-note">${esc(message.note)}</div>` : "";
     const saveAction = mine && message.text && !message.quiz ? `<button class="message-action" type="button" data-save-message="${esc(message.id)}" aria-label="把这条消息收进字卡" title="收进字卡">＋</button>` : "";
     const quoteAction = !mine && message.text && !message.quiz && !["read", "gringottsBalance"].includes(message.special) ? `<button class="message-action quote-message-action" type="button" data-quote-message="${esc(message.id)}" title="引用这句字卡">引用</button>` : "";
@@ -3628,9 +3751,9 @@
     const voice = records.filter(record => record.kind === "voice").length;
     const video = records.filter(record => record.kind === "video").length;
     const characterStats = callStatsByCharacter(records);
-    const title = conversationId ? `${conversationTitle(conversationById(conversationId))} · 通话` : "通话记录与统计";
+    const title = conversationId ? `${conversationTitle(conversationById(conversationId))} · 通话统计` : "通话统计";
     const characterMarkup = characterStats.length ? `<section class="call-character-stats"><h3>分角色时长</h3>${characterStats.map(item => `<article class="call-character-stat"><div><strong>${esc(item.name)}</strong><small>接通 ${item.connected} 次 · 共 ${item.total} 次</small></div><span>${esc(formatDuration(item.duration))}</span></article>`).join("")}</section>` : "";
-    openSheet(title, `<div class="form-stack"><div class="call-stats-grid"><div class="data-stat"><strong>${records.length}</strong><span>总计</span></div><div class="data-stat"><strong>${connected.length}</strong><span>接通</span></div><div class="data-stat"><strong>${esc(formatDuration(duration))}</strong><span>累计时长</span></div></div><p class="data-note">语音 ${voice} 次 · 视频 ${video} 次。时长按接通到挂断计算，未接通不计时。</p>${characterMarkup}<div class="call-history">${records.length ? records.slice(0, 50).map(record => `<article class="call-history-item"><div><strong>${esc(record.direction === "in" ? "来电" : "去电")} · ${esc(record.kind === "video" ? "视频通话" : "语音通话")} · ${esc(callStatusLabel(record.status, record.direction))}</strong><p>${esc(record.title || conversationTitle(conversationById(record.conversationId)))}</p><small>${esc(formatFullTime(record.createdAt))}</small></div><span>${record.connectedAt ? esc(formatDuration(callRecordDuration(record))) : "—"}</span></article>`).join("") : emptyState("phone", "还没有通话记录", "在角色私聊顶部选择语音或视频，就能打出第一通电话。")}</div>${records.length > 50 ? '<p class="list-caption">这里显示最近 50 条，完整记录仍保存在备份里。</p>' : ""}</div>`);
+    openSheet(title, `<div class="form-stack"><div class="call-stats-grid"><div class="data-stat"><strong>${records.length}</strong><span>总计</span></div><div class="data-stat"><strong>${connected.length}</strong><span>接通</span></div><div class="data-stat"><strong>${esc(formatDuration(duration))}</strong><span>累计时长</span></div></div><p class="data-note">语音 ${voice} 次 · 视频 ${video} 次。时长按接通到挂断计算，未接通不计时。</p>${characterMarkup}</div>`);
   }
 
   async function clearLegacyCallHistory() {
@@ -3653,10 +3776,31 @@
     if (changed) await persist();
   }
 
+  function addReplyTimer(conversationId, timer) {
+    const timers = replyTimers.get(conversationId) || [];
+    timers.push(timer);
+    replyTimers.set(conversationId, timers);
+  }
+
+  function removeReplyTimer(conversationId, timer) {
+    const timers = replyTimers.get(conversationId);
+    if (!timers) return;
+    const remaining = timers.filter(item => item !== timer);
+    if (remaining.length) replyTimers.set(conversationId, remaining);
+    else replyTimers.delete(conversationId);
+  }
+
+  function replyQueueKey(conversationId, characterId) {
+    return `${conversationId}:${characterId}`;
+  }
+
   function cancelReplyJob(conversationId, includeQuizzes = true) {
     const timers = replyTimers.get(conversationId) || [];
     for (const timer of timers) clearTimeout(timer);
     replyTimers.delete(conversationId);
+    for (const key of replyQueueEnds.keys()) {
+      if (key.startsWith(`${conversationId}:`)) replyQueueEnds.delete(key);
+    }
     if (includeQuizzes) {
       for (const [messageId, timer] of quizTimers) {
         const message = state.messages.find(item => item.id === messageId);
@@ -3667,14 +3811,18 @@
       }
     }
     typingNames.delete(conversationId);
+    typingJobCounts.delete(conversationId);
     if (activeConversationId === conversationId) renderTyping();
   }
 
   function clearAllReplyJobs() {
-    for (const id of [...replyTimers.keys()]) cancelReplyJob(id);
+    const conversationIds = new Set([...replyTimers.keys(), ...typingNames.keys()]);
+    for (const id of conversationIds) cancelReplyJob(id);
     for (const timer of quizTimers.values()) clearTimeout(timer);
     quizTimers.clear();
     typingNames.clear();
+    typingJobCounts.clear();
+    replyQueueEnds.clear();
   }
 
   function pickReplyCards(character, settings) {
@@ -3705,7 +3853,12 @@
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     const presets = state.settings.readPresets.map(preset => String(preset || "").trim()).filter(Boolean);
     const receipt = presets.length ? presets[Math.floor(Math.random() * presets.length)] : "已读不回";
+    const queueKey = replyQueueKey(conversation.id, chosen.id);
+    const queuedDelay = Math.max(0, (replyQueueEnds.get(queueKey) || 0) - Date.now());
+    const delay = queuedDelay + 1000 + Math.floor(Math.random() * 3000);
+    replyQueueEnds.set(queueKey, Date.now() + delay);
     const timer = setTimeout(async () => {
+      removeReplyTimer(conversation.id, timer);
       const current = conversationById(conversation.id);
       const character = characterById(chosen.id);
       if (!current || current.deletedAt || !character || character.deletedAt) return;
@@ -3723,17 +3876,15 @@
       current.updatedAt = Date.now();
       markConversationUnread(current.id);
       await persist();
-      replyTimers.delete(conversation.id);
       renderAll();
-    }, 1000 + Math.floor(Math.random() * 3000));
-    replyTimers.set(conversation.id, [timer]);
+    }, delay);
+    addReplyTimer(conversation.id, timer);
   }
 
   function scheduleReplies(conversation, text, options = {}) {
     if (!conversation || conversation.deletedAt) return false;
     const proactive = options.proactive === true;
     const groupMember = Boolean(options.responderId);
-    if (!groupMember) cancelReplyJob(conversation.id, false);
     const settings = ZikaUtils.normalizeReplySettings(conversation.replySettings);
     if (!proactive && conversation.type !== "group" && Math.random() * 100 < settings.ignoreChance) {
       scheduleReadReceipt(conversation, text);
@@ -3748,11 +3899,6 @@
         const mustReply = mentioned.some(item => item.id === character.id);
         if (!mustReply && Math.random() * 100 >= settings.groupReplyChance) continue;
         scheduled = scheduleReplies(conversation, text, { responderId: character.id }) || scheduled;
-      }
-      if (!scheduled) {
-        typingNames.delete(conversation.id);
-        replyTimers.delete(conversation.id);
-        renderTyping();
       }
       return scheduled;
     }
@@ -3770,6 +3916,12 @@
       if (!pool.length || Math.random() * 100 >= settings.emojiChance) return text;
       return `${text} ${pool[Math.floor(Math.random() * pool.length)].text}`;
     };
+    const withKaomoji = (character, text) => {
+      if (!text) return "";
+      const pool = kaomojiCardsForCharacter(character.id);
+      if (!pool.length || Math.random() * 100 >= settings.kaomojiChance) return text;
+      return `${text} ${pool[Math.floor(Math.random() * pool.length)].text}`;
+    };
     const drawText = character => {
       const combine = settings.mergeCards && Math.random() * 100 < settings.multiChance;
       const drawSettings = combine
@@ -3780,7 +3932,8 @@
       const text = multi
         ? ZikaUtils.composeReplyText(reply.cards.map(card => card.text), settings)
         : reply.cards[0]?.text || "";
-      return { text: withEmoji(character, text), multi };
+      const translation = reply.cards.map(formatCardTranslation).filter(Boolean).join("\n");
+      return { text: withKaomoji(character, withEmoji(character, text)), translation, multi };
     };
     const drawDictionary = (character, pool) => {
       const entries = ZikaUtils.pickDictionaryEntries(pool, settings.dictionaryMin, settings.dictionaryMax);
@@ -3843,10 +3996,15 @@
           const pool = kind === "image" ? selected.images : selected.stickers;
           const card = pool[Math.floor(Math.random() * pool.length)];
           const caption = settings.mediaCaption ? drawText(chosen) : { text: "", multi: false };
-          outgoing.push({ text: caption.text, assetId: card.assetId, mediaKind: kind, source: kind, replyTags: caption.multi ? ["多字卡回复"] : [] });
+          outgoing.push({ text: caption.text, translation: caption.translation || "", assetId: card.assetId, mediaKind: kind, source: kind, replyTags: caption.multi ? ["多字卡回复"] : [] });
         } else {
           const reply = drawText(chosen);
-          if (reply.text) outgoing.push({ text: reply.text, source: "cards", replyTags: reply.multi ? ["多字卡回复"] : [] });
+          if (reply.text) {
+            const sticker = settings.mediaCaption && selected.stickers.length && Math.random() * 100 < settings.stickerWithTextChance
+              ? selected.stickers[Math.floor(Math.random() * selected.stickers.length)]
+              : null;
+            outgoing.push({ text: reply.text, translation: reply.translation, source: "cards", replyTags: reply.multi ? ["多字卡回复"] : [], assetId: sticker?.assetId || "", mediaKind: sticker ? "sticker" : "" });
+          }
         }
       }
     }
@@ -3867,11 +4025,14 @@
       : null;
     const notePool = state.settings.notePresets.filter(note => note);
     if (!typingNames.has(conversation.id)) typingNames.set(conversation.id, new Map());
+    if (!typingJobCounts.has(conversation.id)) typingJobCounts.set(conversation.id, new Map());
     typingNames.get(conversation.id).set(chosen.id, chosen.name);
+    const jobCounts = typingJobCounts.get(conversation.id);
+    jobCounts.set(chosen.id, (jobCounts.get(chosen.id) || 0) + 1);
     renderTyping();
-    const timers = replyTimers.get(conversation.id) || [];
+    const queueKey = replyQueueKey(conversation.id, chosen.id);
     let finalDelay = 0;
-    let elapsed = 0;
+    let elapsed = Math.max(0, (replyQueueEnds.get(queueKey) || 0) - Date.now());
     outgoing.forEach((card, index) => {
       const min = index === 0 ? settings.delayMin : settings.gapMin;
       const max = index === 0 ? settings.delayMax : settings.gapMax;
@@ -3879,6 +4040,7 @@
       const delay = elapsed;
       finalDelay = delay;
       const timer = setTimeout(async () => {
+        removeReplyTimer(conversation.id, timer);
         const current = conversationById(conversation.id);
         const currentCharacter = characterById(chosen.id);
         if (!current || current.deletedAt || !currentCharacter || currentCharacter.deletedAt) return;
@@ -3888,6 +4050,7 @@
           senderId: currentCharacter.id,
           senderName: currentCharacter.name,
           text: card.text || "",
+          translation: card.translation || "",
           source: card.source || (card.dictionary ? "dictionary" : "cards"),
           special: card.special || "",
           balance: Number.isFinite(card.balance) ? card.balance : null,
@@ -3911,19 +4074,26 @@
         await persist();
         renderAll();
       }, delay);
-      timers.push(timer);
+      addReplyTimer(conversation.id, timer);
     });
+    replyQueueEnds.set(queueKey, Date.now() + finalDelay + 500);
     const finishTimer = setTimeout(() => {
+      removeReplyTimer(conversation.id, finishTimer);
       const typers = typingNames.get(conversation.id);
-      typers?.delete(chosen.id);
+      const counts = typingJobCounts.get(conversation.id);
+      const remaining = (counts?.get(chosen.id) || 1) - 1;
+      if (remaining > 0) counts.set(chosen.id, remaining);
+      else {
+        counts?.delete(chosen.id);
+        typers?.delete(chosen.id);
+      }
       if (!typers?.size) {
         typingNames.delete(conversation.id);
-        replyTimers.delete(conversation.id);
+        typingJobCounts.delete(conversation.id);
       }
       if (activeConversationId === conversation.id) renderTyping();
     }, finalDelay + 500);
-    timers.push(finishTimer);
-    replyTimers.set(conversation.id, timers);
+    addReplyTimer(conversation.id, finishTimer);
     return true;
   }
 
@@ -3961,7 +4131,7 @@
       <div class="form-stack">
         <button class="setting-button" id="chooseChatImageBtn" type="button">发送图片</button>
         <button class="setting-button" id="createQuizBtn" type="button">出一份问卷</button>
-        <p class="data-note">问卷由你写问题和2～6个选项，对方会在回复延迟后随机选一项。</p>
+        <p class="data-note">可以出选择题、1～10 分满意度问卷，或让角色抽取自己的字卡作文字回答。</p>
       </div>`);
     $("chooseChatImageBtn").addEventListener("click", async () => {
       await closeSheet();
@@ -3982,26 +4152,53 @@
     const privatePerson = privateCharacter(conversation);
     openSheet("出一份问卷", `
       <form class="form-stack" id="quizForm">
+        <label class="field"><span>问卷类型</span><select id="quizType"><option value="choice">选择题</option><option value="rating">满意度评分（1～10 分）</option><option value="text">文字回答（抽取角色字卡）</option></select></label>
         <label class="field"><span>问题</span><textarea id="quizQuestion" maxlength="500" required placeholder="你想问ta什么？"></textarea></label>
-        <label class="field"><span>选项</span><textarea id="quizOptions" maxlength="606" required placeholder="一行一个选项，例如：&#10;想出去散步&#10;在家看电影&#10;先睡一觉"></textarea><small>一行一个，2～6项；重复选项会自动合并。</small></label>
+        <label class="field" id="quizOptionsField"><span>选项</span><textarea id="quizOptions" maxlength="606" required placeholder="一行一个选项，例如：&#10;想出去散步&#10;在家看电影&#10;先睡一觉"></textarea><small>一行一个，2～6项；重复选项会自动合并。</small></label>
+        <p class="data-note" id="quizTypeHint"></p>
         ${conversation.type === "group" ? `<label class="field"><span>谁来作答</span><select id="quizResponder"><option value="">随机一名成员</option>${candidates.map(character => `<option value="${esc(character.id)}">${esc(character.name)}</option>`).join("")}</select></label>` : `<p class="data-note">由 ${esc(privatePerson?.name || "对方")} 作答。</p>`}
         <div class="form-actions">
           <button class="small-button" id="cancelQuizBtn" type="button">取消</button>
           <button class="small-button primary" type="submit">发出问卷</button>
         </div>
       </form>`);
+    const syncQuizType = () => {
+      const type = $("quizType").value;
+      $("quizOptionsField").hidden = type !== "choice";
+      $("quizOptions").required = type === "choice";
+      $("quizTypeHint").textContent = ({
+        choice: "对方会在回复延迟后随机选一项。",
+        rating: "对方会在回复延迟后随机给出 1～10 分。",
+        text: "对方会从当前可用的专属与公用字卡里抽答；多字卡概率沿用这个会话的回复手感。"
+      })[type];
+    };
+    $("quizType").addEventListener("change", syncQuizType);
+    syncQuizType();
     $("cancelQuizBtn").addEventListener("click", closeSheet);
     $("quizForm").addEventListener("submit", async event => {
       event.preventDefault();
+      const type = $("quizType").value;
       const question = clampText($("quizQuestion").value, 500);
-      const options = ZikaUtils.parseQuizOptions($("quizOptions").value);
+      const options = type === "choice" ? ZikaUtils.parseQuizOptions($("quizOptions").value) : [];
       if (!question) {
         toast("先写上问题");
         return;
       }
-      if (options.length < 2) {
+      if (type === "choice" && options.length < 2) {
         toast("至少写两个不同的选项");
         return;
+      }
+      const responderId = conversation.type === "private" ? privatePerson.id : $("quizResponder").value;
+      if (type === "text") {
+        const eligible = candidates.filter(character => cardsForCharacter(character.id).length);
+        if (!eligible.length) {
+          toast("这些角色还没有可抽取的字卡，先去仓库加一些吧");
+          return;
+        }
+        if (responderId && !eligible.some(character => character.id === responderId)) {
+          toast("这个角色还没有可抽取的字卡，先去仓库加一些吧");
+          return;
+        }
       }
       const now = Date.now();
       const message = {
@@ -4011,10 +4208,13 @@
         senderName: state.settings.meName || "我",
         text: question,
         quiz: {
+          type,
           options,
-          responderId: conversation.type === "private" ? privatePerson.id : $("quizResponder").value,
+          responderId,
           answer: "",
-          answeredAt: null
+          answerCardCount: 0,
+          answeredAt: null,
+          error: ""
         },
         assetId: "",
         createdAt: now,
@@ -4032,9 +4232,11 @@
   function scheduleQuizAnswer(messageId) {
     const message = state.messages.find(item => item.id === messageId && !item.deletedAt);
     const conversation = message && conversationById(message.conversationId);
-    if (!message?.quiz || message.quiz.answer || !conversation || conversation.deletedAt) return;
+    if (!message?.quiz || quizHasAnswer(message.quiz) || !conversation || conversation.deletedAt) return;
+    const type = quizType(message.quiz);
     const candidates = conversation.participantIds.map(characterById).filter(character => character && !character.deletedAt);
-    const responder = candidates.find(character => character.id === message.quiz.responderId) || candidates[Math.floor(Math.random() * candidates.length)];
+    const eligible = type === "text" ? candidates.filter(character => cardsForCharacter(character.id).length) : candidates;
+    const responder = candidates.find(character => character.id === message.quiz.responderId) || eligible[Math.floor(Math.random() * eligible.length)];
     if (!responder) return;
     const settings = ZikaUtils.normalizeReplySettings(conversation.replySettings);
     const delay = (settings.delayMin + Math.floor(Math.random() * (settings.delayMax - settings.delayMin + 1))) * 1000;
@@ -4042,10 +4244,32 @@
       quizTimers.delete(messageId);
       const current = state.messages.find(item => item.id === messageId && !item.deletedAt);
       const currentResponder = characterById(responder.id);
-      if (!current?.quiz || current.quiz.answer || !currentResponder || currentResponder.deletedAt) return;
+      if (!current?.quiz || quizHasAnswer(current.quiz) || !currentResponder || currentResponder.deletedAt) return;
       current.quiz.responderId = responder.id;
-      current.quiz.answer = current.quiz.options[Math.floor(Math.random() * current.quiz.options.length)];
-      current.quiz.answeredAt = Date.now();
+      current.quiz.error = "";
+      if (type === "rating") {
+        current.quiz.answer = 1 + Math.floor(Math.random() * 10);
+      } else if (type === "text") {
+        const combine = settings.mergeCards && Math.random() * 100 < settings.multiChance;
+        const drawSettings = combine
+          ? { ...settings, countMin: settings.multiMin, countMax: settings.multiMax }
+          : { ...settings, countMin: 1, countMax: 1 };
+        const reply = pickReplyCards(currentResponder, drawSettings);
+        if (!reply.cards.length) {
+          current.quiz.answer = "";
+          current.quiz.answerCardCount = 0;
+          current.quiz.error = "这个角色当前没有可用字卡，暂时无法作答";
+        } else {
+          current.quiz.answer = reply.cards.length > 1
+            ? ZikaUtils.composeReplyText(reply.cards.map(card => card.text), settings)
+            : reply.cards[0].text;
+          current.quiz.answerCardIds = reply.cards.map(card => card.id);
+          current.quiz.answerCardCount = reply.cards.length;
+        }
+      } else {
+        current.quiz.answer = current.quiz.options[Math.floor(Math.random() * current.quiz.options.length)];
+      }
+      current.quiz.answeredAt = current.quiz.error ? null : Date.now();
       const currentConversation = conversationById(current.conversationId);
       if (currentConversation) {
         currentConversation.updatedAt = Date.now();
@@ -4098,16 +4322,18 @@
           <label class="field"><span>词典最少抽取</span><input id="replyDictionaryMin" type="number" min="1" max="10" step="1" value="${settings.dictionaryMin}" required></label>
           <label class="field"><span>词典最多抽取</span><input id="replyDictionaryMax" type="number" min="1" max="10" step="1" value="${settings.dictionaryMax}" required></label>
         </div>
-        <label class="toggle-field"><input id="replyDictionaryMixShort" type="checkbox" ${settings.dictionaryMixShort ? "checked" : ""}><span><strong>词典混入短字卡</strong><small>按 mochi 的规则，混入 2～26 字且至少两个汉字的启用字卡；emoji、图片和其他媒体不会混入。关闭多字卡回复时，词典也停用。</small></span></label>
+        <label class="toggle-field"><input id="replyDictionaryMixShort" type="checkbox" ${settings.dictionaryMixShort ? "checked" : ""}><span><strong>词典混入短字卡</strong><small>按 mochi 的规则，混入 2～26 字且至少两个汉字的启用字卡；emoji、颜文字、图片和其他媒体不会混入。关闭多字卡回复时，词典也停用。</small></span></label>
         <label class="toggle-field"><input id="replyDictionarySingle" type="checkbox" ${settings.dictionarySingle ? "checked" : ""}><span><strong>词典单气泡拼字</strong><small>把抽中的词条拼进同一条消息，显示「词典拼词」或「词典拼句」。</small></span></label>
         <label class="toggle-field"><input id="replyDictionaryMulti" type="checkbox" ${settings.dictionaryMulti ? "checked" : ""}><span><strong>词典逐卡连发</strong><small>每张词条单独发一条，显示「词典」与「词典逐卡连发」。两种形态都开启时，80% 单气泡、20% 逐卡连发。</small></span></label>
         <div class="field-grid">
           <label class="field"><span>emoji 后缀概率（%）</span><input id="replyEmojiChance" type="number" min="0" max="100" step="1" value="${settings.emojiChance}" required></label>
+          <label class="field"><span>颜文字后缀概率（%）</span><input id="replyKaomojiChance" type="number" min="0" max="100" step="1" value="${settings.kaomojiChance}" required><small>只跟在普通字卡与媒体配文后，0% 关闭。</small></label>
           <label class="field"><span>表情包概率（%）</span><input id="replyStickerChance" type="number" min="0" max="100" step="1" value="${settings.stickerChance}" required></label>
+          <label class="field"><span>字卡附表情包概率（%）</span><input id="replyStickerWithTextChance" type="number" min="0" max="100" step="1" value="${settings.stickerWithTextChance}" required><small>普通字卡回复按此概率额外附一张表情包，100% 表示有可用表情包时必带。</small></label>
           <label class="field"><span>图片概率（%）</span><input id="replyImageChance" type="number" min="0" max="100" step="1" value="${settings.imageChance}" required></label>
           <span></span>
         </div>
-        <label class="toggle-field"><input id="replyMediaCaption" type="checkbox" ${settings.mediaCaption ? "checked" : ""}><span><strong>图片与表情包可以带配文</strong><small>开启后从当前角色的字卡里抽一句作为配文；关闭时只发图片或表情包。图片概率先于表情包判定。</small></span></label>
+        <label class="toggle-field"><input id="replyMediaCaption" type="checkbox" ${settings.mediaCaption ? "checked" : ""}><span><strong>图片、表情包与字卡可以同发</strong><small>开启后，媒体触发时会带字卡，普通字卡也可按上方概率附表情包；关闭时媒体只单独发送。图片概率先于表情包判定。</small></span></label>
         ${isPrivate ? `<div class="field-grid"><label class="field"><span>主动消息概率（%）</span><input id="replyProactiveChance" type="number" min="0" max="100" step="1" value="${settings.proactiveChance}" required></label>
         <label class="field"><span>知识推送概率（%）</span><input id="replyKnowledgeChance" type="number" min="0" max="100" step="1" value="${settings.knowledgeChance}" required></label></div>
         <p class="data-note">私聊角色每隔 60～180 分钟判定一次，默认 35% 概率主动开口；0% 关闭。主动开口后再按知识推送概率决定发普通主动消息还是复习一张知识字卡，默认 20%，0% 关闭。主动消息不会引用旧话，正在回复或通话时会稍后再试。</p>
@@ -4152,7 +4378,9 @@
         dictionarySingle: $("replyDictionarySingle").checked,
         dictionaryMulti: $("replyDictionaryMulti").checked,
         emojiChance: $("replyEmojiChance").value,
+        kaomojiChance: $("replyKaomojiChance").value,
         stickerChance: $("replyStickerChance").value,
+        stickerWithTextChance: $("replyStickerWithTextChance").value,
         imageChance: $("replyImageChance").value,
         mediaCaption: $("replyMediaCaption").checked,
         proactiveChance: isPrivate ? $("replyProactiveChance").value : settings.proactiveChance,
@@ -4178,7 +4406,7 @@
       <div class="form-stack" style="margin-top:14px">
         ${conversation.type === "group" ? '<button class="setting-button" id="editGroupFromMenuBtn" type="button">编辑群名和成员</button>' : '<button class="setting-button" id="editCharacterFromMenuBtn" type="button">编辑这个角色</button>'}
         <button class="setting-button" id="replySettingsBtn" type="button">${conversation.type === "group" ? "回复手感：延迟、连句与词典" : "回复与通话：主动消息、来电与挂断"}</button>
-        ${conversation.type === "private" ? '<button class="setting-button" id="callHistoryBtn" type="button">这个会话的通话记录与统计</button>' : ""}
+        ${conversation.type === "private" ? '<button class="setting-button" id="callHistoryBtn" type="button">这个会话的通话统计</button>' : ""}
         <button class="setting-button" id="clearConversationMessagesBtn" type="button">一键清空这个会话的聊天记录</button>
         <button class="danger-button" id="deleteConversationFromMenuBtn" type="button">把这个会话放进回收站</button>
       </div>`);
@@ -4423,6 +4651,7 @@
     $("newMomentBtn").addEventListener("click", openMomentComposer);
     $("newLetterBtn").addEventListener("click", openLetterComposer);
     $("newLedgerEntryBtn").addEventListener("click", () => openLedgerEntryForm());
+    $("newLedgerTransferBtn").addEventListener("click", openLedgerTransferForm);
     $("newLedgerAccountBtn").addEventListener("click", () => openLedgerAccountForm());
     els.clearLedgerBtn.addEventListener("click", clearLedger);
     els.ledgerAccountFilter.addEventListener("change", () => {
@@ -4440,7 +4669,7 @@
     els.letterDirectionFilter.addEventListener("change", renderLetters);
     els.letterCharacterFilter.addEventListener("change", renderLetters);
     $("newCardBtn").addEventListener("click", () => openCardForm());
-    $("batchCardsBtn").addEventListener("click", openBatchCards);
+    $("batchCardsBtn").addEventListener("click", () => openBatchCards());
     $("cardToolsBtn").addEventListener("click", openCardTools);
     $("presetLibraryBtn").addEventListener("click", openPresetLibrary);
     $("cardDensityBtn").addEventListener("click", async () => {
@@ -4453,7 +4682,7 @@
     $("soundSettingsBtn").addEventListener("click", openSoundSettings);
     document.querySelectorAll("[data-library-kind]").forEach(button => {
       button.addEventListener("click", () => {
-        libraryKind = ["card", "dictionary", "emoji", "sticker", "image", "knowledge"].includes(button.dataset.libraryKind) ? button.dataset.libraryKind : "card";
+        libraryKind = ["card", "dictionary", "emoji", "kaomoji", "sticker", "image", "knowledge"].includes(button.dataset.libraryKind) ? button.dataset.libraryKind : "card";
         renderCards();
       });
     });
