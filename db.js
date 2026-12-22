@@ -5,6 +5,13 @@
   const DB_VERSION = 1;
   const STATE_KEY = "current";
   const MAX_SNAPSHOTS = 10;
+  const DEFAULT_EMOJI_RAIN_RULES = [
+    "蛇,蛇蛇,斯莱特林,蛇院,🐍|🐍,💚",
+    "生日快乐,生日|🎂,🎉,🐍",
+    "晚安,好梦|🌙,✨,🐍",
+    "爱你,喜欢,亲亲,贴贴|💚,💚,🐍",
+    "金加隆,发财,暴富|🪙,💰,✨"
+  ].join("\n");
   let dbPromise = null;
 
   function uid(prefix = "id") {
@@ -48,6 +55,11 @@
         theme: "light",
         bubbleStyle: "default",
         customBubbleCss: "",
+        moodBadges: true,
+        emojiRain: true,
+        emojiRainRules: DEFAULT_EMOJI_RAIN_RULES,
+        dreamLearn: true,
+        dreamLearnChance: 15,
         libraryCompact: true,
         dailyCard: null,
         cardCollapse: { owners: [], groups: [] },
@@ -103,7 +115,14 @@
       if (!accountIds.has(entry.accountId)) entry.accountId = fallbackAccountId;
     }
     delete state.settings.gringottsOpeningBalance;
+    if (!["light", "dark", "eden", "cream"].includes(state.settings.theme)) state.settings.theme = "light";
     if (!["default", "miffy", "custom"].includes(state.settings.bubbleStyle)) state.settings.bubbleStyle = "default";
+    state.settings.moodBadges = state.settings.moodBadges !== false;
+    state.settings.emojiRain = state.settings.emojiRain !== false;
+    state.settings.emojiRainRules = String(state.settings.emojiRainRules ?? base.settings.emojiRainRules).slice(0, 4000);
+    state.settings.dreamLearn = state.settings.dreamLearn !== false;
+    const dreamLearnChance = Number(state.settings.dreamLearnChance);
+    state.settings.dreamLearnChance = Number.isFinite(dreamLearnChance) ? Math.max(0, Math.min(100, Math.round(dreamLearnChance))) : 15;
     state.settings.customBubbleCss = String(state.settings.customBubbleCss || "").slice(0, 20000);
     for (const key of ["notePresets", "statusPresets", "readPresets", "knowledgePresets", "dictionary", "unreadConversationIds", "unreadMomentIds"]) {
       if (!Array.isArray(state.settings[key])) state.settings[key] = [...base.settings[key]];
@@ -297,6 +316,7 @@
     replaceAll,
     blankState,
     normalizeState,
+    defaultEmojiRainRules: DEFAULT_EMOJI_RAIN_RULES,
     uid
   };
 })();

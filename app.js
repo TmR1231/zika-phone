@@ -587,7 +587,7 @@
   }
 
   function applyTheme() {
-    const theme = state.settings.theme === "dark" ? "dark" : "light";
+    const theme = ["light", "dark", "eden", "cream"].includes(state.settings.theme) ? state.settings.theme : "light";
     const bubble = ["default", "miffy", "custom"].includes(state.settings.bubbleStyle) ? state.settings.bubbleStyle : "default";
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.bubble = bubble;
@@ -595,7 +595,12 @@
     $("customBubbleStyle").textContent = bubble === "custom" ? customCss : "";
     $("customBubbleEditor").hidden = bubble !== "custom";
     if ($("customBubbleCss").value !== customCss) $("customBubbleCss").value = customCss;
-    document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#111111" : "#f4f4f2";
+    document.querySelector('meta[name="theme-color"]').content = theme === "eden" ? "#07110c" : theme === "dark" ? "#111111" : theme === "cream" ? "#f8f6f1" : "#f4f4f2";
+    if ($("moodBadgesToggle")) $("moodBadgesToggle").checked = state.settings.moodBadges !== false;
+    if ($("emojiRainToggle")) $("emojiRainToggle").checked = state.settings.emojiRain !== false;
+    if ($("dreamLearnToggle")) $("dreamLearnToggle").checked = state.settings.dreamLearn !== false;
+    const chanceInput = $("dreamLearnChanceInput");
+    if (chanceInput && document.activeElement !== chanceInput) chanceInput.value = state.settings.dreamLearnChance ?? 15;
     document.querySelectorAll("[data-theme-value]").forEach(button => {
       const selected = button.dataset.themeValue === theme;
       button.classList.toggle("is-active", selected);
@@ -2984,7 +2989,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `字卡小手机_${dateStamp()}.json`;
+      link.download = `伊甸园_${dateStamp()}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -2998,7 +3003,7 @@
   }
 
   function validateBackup(data) {
-    if (!data || data.kind !== "zika-phone-backup" || data.version !== 1) throw new Error("这不是字卡小手机的 v1 完整备份");
+    if (!data || data.kind !== "zika-phone-backup" || data.version !== 1) throw new Error("这不是伊甸园的 v1 完整备份");
     if (!data.state || typeof data.state !== "object") throw new Error("备份里缺少主体数据");
     data.state = ZikaDB.normalizeState(data.state);
     for (const key of ["moments", "letters", "reactions"]) {
@@ -3318,6 +3323,111 @@
     openSheet(title, `<article class="knowledge-detail"><span class="soft-tag shared">知识库</span><h3>${esc(title)}</h3>${source ? `<p class="knowledge-detail-source">出自：${esc(source)}</p>` : ""}<p class="knowledge-detail-text">${esc(text)}</p></article>`);
   }
 
+  function moodBadgeEmoji(note) {
+    const text = String(note || "").trim();
+    if (!text) return "";
+    const rules = [
+      [/开心|高兴|快乐|雀跃/, "✨"],
+      [/难过|委屈|伤心|低落/, "💧"],
+      [/撒娇|可爱|娇/, "💚"],
+      [/认真|思考|严肃/, "👓"],
+      [/安慰|抱抱|温柔/, "☕"],
+      [/调侃|坏笑|逗你|戏谑/, "🐍"],
+      [/生气|气呼呼|恼/, "💢"],
+      [/害羞|脸红/, "🌸"]
+    ];
+    for (const [pattern, icon] of rules) if (pattern.test(text)) return icon;
+    return "";
+  }
+
+  function parseEmojiRainRules(raw = state.settings.emojiRainRules) {
+    return String(raw || "").split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#")).map(line => {
+      const parts = line.split(/[|：:]/);
+      if (parts.length < 2) return null;
+      const keywords = parts[0].split(/[,，\s]+/).map(item => item.trim()).filter(Boolean).slice(0, 30);
+      const emojis = parts.slice(1).join(" ").split(/[,，\s]+/).map(item => item.trim()).filter(Boolean).slice(0, 20);
+      return keywords.length && emojis.length ? { keywords, emojis } : null;
+    }).filter(Boolean);
+  }
+
+  let lastEmojiRainAt = 0;
+
+  function spawnEmojiRain(emojis) {
+    if (state.settings.emojiRain === false || !Array.isArray(emojis) || !emojis.length) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const layer = $("emojiRainLayer");
+    if (!layer) return;
+    while (layer.childElementCount > 40) layer.firstElementChild?.remove();
+    const fall = `${Math.max(320, layer.clientHeight) + 90}px`;
+    const count = 3 + Math.floor(Math.random() * 3);
+    for (let index = 0; index < count; index++) {
+      const lane = ((index + 0.5) / count) * 100;
+      const item = document.createElement("span");
+      item.className = "emoji-rain-item";
+      item.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      item.style.left = `${Math.max(4, Math.min(92, lane + (Math.random() * 18 - 9))).toFixed(2)}%`;
+      item.style.fontSize = `${Math.round(22 + Math.random() * 10)}px`;
+      item.style.setProperty("--fall", fall);
+      item.style.setProperty("--drift", `${Math.round(Math.random() * 90 - 45)}px`);
+      item.style.setProperty("--spin", `${Math.round(Math.random() * 80 - 40)}deg`);
+      item.style.animationDuration = `${(5.4 + Math.random() * 2).toFixed(2)}s`;
+      item.style.animationDelay = `${(Math.random() * 1.2).toFixed(2)}s`;
+      item.addEventListener("animationend", () => item.remove(), { once: true });
+      layer.appendChild(item);
+    }
+  }
+
+  function maybeTriggerEmojiRain(message) {
+    if (state.settings.emojiRain === false || !message || message.deletedAt || !message.text) return;
+    if (message.senderId === "system" || ["read", "gringottsBalance"].includes(message.special)) return;
+    if (message.conversationId !== activeConversationId || els.conversationView.hidden) return;
+    const now = Date.now();
+    if (now - lastEmojiRainAt < 3000) return;
+    const matchedEmojis = new Set();
+    for (const rule of parseEmojiRainRules()) {
+      if (rule.keywords.some(keyword => message.text.includes(keyword))) {
+        rule.emojis.forEach(emoji => matchedEmojis.add(emoji));
+      }
+    }
+    const emojis = [...matchedEmojis].slice(0, 10);
+    if (!emojis.length) return;
+    lastEmojiRainAt = now;
+    spawnEmojiRain(emojis);
+  }
+
+  function openEmojiRainEditor() {
+    const fallback = ZikaDB.defaultEmojiRainRules;
+    openSheet("自定义表情雨规则", `
+      <p class="emoji-rain-rules-help">一行一条规则：左边写触发关键词（多个用逗号隔开），右边写掉落的小表情，中间用 <code>|</code> 分隔。比如 <code>蛇,蛇院|🐍,💚</code>。角色或你发的消息里包含关键词时，在当前聊天页触发掉落。</p>
+      <div class="form-stack">
+        <label class="field"><span>掉落规则</span><textarea id="emojiRainRulesInput" rows="7" maxlength="4000" spellcheck="false">${esc(state.settings.emojiRainRules || fallback)}</textarea></label>
+        <div class="form-actions">
+          <button class="small-button primary" id="saveEmojiRainRulesBtn" type="button">保存并试一场</button>
+          <button class="small-button" id="resetEmojiRainRulesBtn" type="button">恢复默认</button>
+        </div>
+      </div>
+    `);
+    $("saveEmojiRainRulesBtn").addEventListener("click", async () => {
+      const value = $("emojiRainRulesInput").value;
+      if (!parseEmojiRainRules(value).length) {
+        toast("还没有能识别的规则，记得用「关键词 | 表情」的格式哦", 3000);
+        return;
+      }
+      state.settings.emojiRainRules = value.slice(0, 4000);
+      state.settings.emojiRain = true;
+      await persist();
+      applyTheme();
+      await closeSheet();
+      const firstRule = parseEmojiRainRules(state.settings.emojiRainRules)[0];
+      spawnEmojiRain(firstRule.emojis);
+      toast("表情雨规则已保存，当前聊天页触发关键词就会掉落", 2800);
+    });
+    $("resetEmojiRainRulesBtn").addEventListener("click", () => {
+      $("emojiRainRulesInput").value = fallback;
+      state.settings.emojiRainRules = fallback;
+    });
+  }
+
   function messageMarkup(message, conversation, showTime) {
     if (message.senderId === "system") {
       const action = message.momentId ? `data-open-moment="${esc(message.momentId)}"` : message.letterId ? `data-open-letter="${esc(message.letterId)}"` : "";
@@ -3334,7 +3444,7 @@
     const quote = message.quoteText ? `<div class="message-quote">${esc(message.quoteText)}</div>` : "";
     const quiz = message.quiz ? quizMarkup(message) : "";
     const knowledgeCard = message.knowledgeId ? `<button class="knowledge-message-card" type="button" data-open-knowledge="${esc(message.id)}"><span>知识字卡</span><strong>《${esc(message.knowledgeTitle || "未命名")}》</strong>${message.knowledgeSource ? `<small>出自：${esc(message.knowledgeSource)}</small>` : ""}<span class="knowledge-message-open">点开复习 ›</span></button>` : "";
-    const allowedReplyTags = ["多字卡回复", "词典拼词", "词典拼句", "词典", "词典逐卡连发"];
+    const allowedReplyTags = ["多字卡回复", "词典拼词", "词典拼句", "词典", "词典逐卡连发", "学语"];
     const rawReplyTags = Array.isArray(message.replyTags) ? message.replyTags : message.source === "dictionary" ? ["词典"] : [];
     const replyTags = mine ? [] : [...new Set(rawReplyTags.filter(tag => allowedReplyTags.includes(tag)))];
     const sourceTags = replyTags.length ? `<div class="message-source-tags">${replyTags.map(tag => `<span class="message-source-tag">${esc(tag)}</span>`).join("")}</div>` : "";
@@ -3345,9 +3455,11 @@
       : message.knowledgeId ? `<div class="message-bubble knowledge-message-bubble">${quote}${esc(knowledgeMessageText(message))}${knowledgeCard}</div>`
       : message.text && !message.quiz ? `<div class="message-bubble ${message.assetId ? "message-caption" : ""}">${quote}${esc(message.text)}${message.translation ? `<span class="message-translation">${esc(message.translation)}</span>` : ""}${sourceTags}</div>` : "";
     const note = message.note ? `<div class="message-note">${esc(message.note)}</div>` : "";
-    const saveAction = mine && message.text && !message.quiz ? `<button class="message-action" type="button" data-save-message="${esc(message.id)}" aria-label="把这条消息收进字卡" title="收进字卡">＋</button>` : "";
+    const moodIcon = state.settings.moodBadges !== false && message.senderId !== "system" && !["read", "gringottsBalance"].includes(message.special) ? moodBadgeEmoji(message.note) : "";
+    const avatarCell = `<span class="message-avatar-wrap">${avatarMarkup(person, "tiny")}${moodIcon ? `<span class="mood-badge" title="${esc(message.note)}" aria-hidden="true">${moodIcon}</span>` : ""}</span>`;
+    const saveAction = mine && message.text && !message.quiz ? `<button class="message-action" type="button" data-save-message="${esc(message.id)}" aria-label="把这条消息收进字卡" title="收进字卡">存卡</button>` : "";
     const quoteAction = !mine && message.text && !message.quiz && !["read", "gringottsBalance"].includes(message.special) ? `<button class="message-action quote-message-action" type="button" data-quote-message="${esc(message.id)}" title="引用这句字卡">引用</button>` : "";
-    return `${showTime ? `<div class="message-time">${esc(formatMessageDivider(message.createdAt))}</div>` : ""}<div class="message-row ${mine ? "mine" : ""}" data-message-id="${esc(message.id)}">${avatarMarkup(person, "tiny")}<div class="message-body"><div class="message-content">${sender}${quiz}${image}${text}${note}</div><div class="message-actions">${quoteAction}${saveAction}<button class="message-action" type="button" data-delete-message="${esc(message.id)}" aria-label="删除这条消息" title="删除这条消息">…</button></div></div></div>`;
+    return `${showTime ? `<div class="message-time">${esc(formatMessageDivider(message.createdAt))}</div>` : ""}<div class="message-row ${mine ? "mine" : ""}" data-message-id="${esc(message.id)}">${avatarCell}<div class="message-body"><div class="message-content">${sender}${quiz}${image}${text}${note}</div><div class="message-actions">${quoteAction}${saveAction}<button class="message-action delete-message-action" type="button" data-delete-message="${esc(message.id)}" aria-label="删除这条消息" title="删除这条消息">删除</button></div></div></div>`;
   }
 
   function renderMessages() {
@@ -3355,14 +3467,12 @@
     if (!conversation) return;
     const messages = state.messages.filter(item => item.conversationId === conversation.id && !item.deletedAt).sort((a, b) => a.createdAt - b.createdAt);
     let previous = null;
-    els.messageList.innerHTML = messages.length
-      ? messages.map(message => {
-        const showTime = !previous || message.createdAt - previous.createdAt > 5 * 60 * 1000 || !sameDay(new Date(message.createdAt), new Date(previous.createdAt));
-        const html = messageMarkup(message, conversation, showTime);
-        previous = message;
-        return html;
-      }).join("")
-      : `<div class="empty-state" style="margin-top:38px"><span class="empty-icon"><span class="icon icon-chat" aria-hidden="true"></span></span><strong>第一句还没出现</strong><p>你发一句话，角色就会从你为他启用的字卡里挑话回应。</p></div>`;
+    els.messageList.innerHTML = messages.map(message => {
+      const showTime = !previous || message.createdAt - previous.createdAt > 5 * 60 * 1000 || !sameDay(new Date(message.createdAt), new Date(previous.createdAt));
+      const html = messageMarkup(message, conversation, showTime);
+      previous = message;
+      return html;
+    }).join("");
     hydrateImages(els.messageList);
     scrollMessagesToBottom();
   }
@@ -4044,7 +4154,7 @@
         const current = conversationById(conversation.id);
         const currentCharacter = characterById(chosen.id);
         if (!current || current.deletedAt || !currentCharacter || currentCharacter.deletedAt) return;
-        state.messages.push({
+        const createdMessage = {
           id: uid("message"),
           conversationId: current.id,
           senderId: currentCharacter.id,
@@ -4067,12 +4177,14 @@
           assetId: card.assetId || "",
           createdAt: Date.now(),
           deletedAt: null
-        });
+        };
+        state.messages.push(createdMessage);
         current.updatedAt = Date.now();
         markConversationUnread(current.id);
         playConversationSound(current, "in");
         await persist();
         renderAll();
+        maybeTriggerEmojiRain(createdMessage);
       }, delay);
       addReplyTimer(conversation.id, timer);
     });
@@ -4097,6 +4209,101 @@
     return true;
   }
 
+  function maybeLearnUserLanguage(conversation, message) {
+    if (state.settings.dreamLearn === false) return null;
+    const chance = Number(state.settings.dreamLearnChance ?? 15);
+    if (!(chance > 0) || Math.random() * 100 >= chance) return null;
+    const content = String(message.text || "");
+    const trimmed = content.trim();
+    if (!trimmed || trimmed.length > 200 || message.quiz) return null;
+    let learners = conversation.participantIds.map(characterById).filter(character => character && !character.deletedAt);
+    if (!learners.length) return null;
+    if (conversation.type === "group") {
+      const lowered = content.toLocaleLowerCase();
+      const mentioned = learners.filter(character => lowered.includes(`@${character.name.toLocaleLowerCase()}`));
+      if (mentioned.length) learners = mentioned;
+    }
+    const learner = learners[Math.floor(Math.random() * learners.length)];
+    const alreadyLearned = activeCards().some(card => card.characterId === learner.id && (card.group || "默认") === "学语" && card.text === content);
+    if (alreadyLearned) return null;
+    const now = Date.now();
+    const card = {
+      id: uid("card"),
+      kind: "card",
+      text: content,
+      characterId: learner.id,
+      group: "学语",
+      translation: "",
+      translationLanguage: "",
+      enabled: true,
+      sourceMessageId: message.id,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null
+    };
+    state.cards.push(card);
+    state.messages.push({
+      id: uid("message"),
+      conversationId: conversation.id,
+      senderId: "system",
+      senderName: "系统",
+      text: `[${learner.name} 学习了你的语言]`,
+      assetId: "",
+      createdAt: now,
+      deletedAt: null
+    });
+    conversation.updatedAt = now;
+    return { learner, card };
+  }
+
+  function scheduleLearnedEcho(conversation, learner, text) {
+    const settings = ZikaUtils.normalizeReplySettings(conversation.replySettings);
+    const queueKey = replyQueueKey(conversation.id, learner.id);
+    const earliest = Date.now() + Math.max(1.2, settings.delayMin + 0.3) * 1000;
+    const startAt = Math.max(earliest, replyQueueEnds.get(queueKey) || 0);
+    const delay = Math.max(1200, startAt - Date.now());
+    replyQueueEnds.set(queueKey, startAt + 500);
+    const timer = setTimeout(async () => {
+      removeReplyTimer(conversation.id, timer);
+      const current = conversationById(conversation.id);
+      const currentCharacter = characterById(learner.id);
+      if (!current || current.deletedAt || !currentCharacter || currentCharacter.deletedAt) return;
+      const notePool = state.settings.notePresets.filter(note => note);
+      const createdMessage = {
+        id: uid("message"),
+        conversationId: current.id,
+        senderId: currentCharacter.id,
+        senderName: currentCharacter.name,
+        text,
+        translation: "",
+        source: "cards",
+        special: "",
+        balance: null,
+        replyTags: ["学语"],
+        knowledgeId: "",
+        knowledgeTitle: "",
+        knowledgeText: "",
+        knowledgeSource: "",
+        proactive: false,
+        mediaKind: "",
+        note: notePool.length && Math.random() * 100 < settings.noteChance ? notePool[Math.floor(Math.random() * notePool.length)] : "",
+        quoteMessageId: "",
+        quoteText: "",
+        assetId: "",
+        createdAt: Date.now(),
+        deletedAt: null
+      };
+      state.messages.push(createdMessage);
+      current.updatedAt = createdMessage.createdAt;
+      markConversationUnread(current.id);
+      playConversationSound(current, "in");
+      await persist();
+      renderAll();
+      maybeTriggerEmojiRain(createdMessage);
+    }, delay);
+    addReplyTimer(conversation.id, timer);
+  }
+
   async function sendCurrentMessage(assetId = "") {
     const conversation = conversationById(activeConversationId);
     if (!conversation || conversation.deletedAt || composerBusy) return;
@@ -4119,9 +4326,12 @@
     els.messageInput.value = "";
     els.messageInput.style.height = "auto";
     setPendingQuote();
+    const learned = maybeLearnUserLanguage(conversation, message);
     await persist();
     renderAll();
+    maybeTriggerEmojiRain(message);
     playConversationSound(conversation, "out");
+    if (learned) scheduleLearnedEcho(conversation, learned.learner, learned.card.text);
     scheduleReplies(conversation, text);
   }
 
@@ -4627,6 +4837,16 @@
       }
       const imageButton = target.closest("[data-view-image]");
       if (imageButton) await openImage(imageButton.dataset.viewImage);
+
+      const plainBubble = !imageButton && target.closest(".message-content")?.querySelector(":scope > .message-bubble:not(button):not(.knowledge-message-bubble):not(.gringotts-message-card)");
+      if (plainBubble && target.closest(".message-bubble") === plainBubble) {
+        const row = plainBubble.closest(".message-row");
+        const willOpen = !row.classList.contains("is-actions-open");
+        els.messageList.querySelectorAll(".message-row.is-actions-open").forEach(item => item.classList.remove("is-actions-open"));
+        row.classList.toggle("is-actions-open", willOpen);
+      } else if (!target.closest(".message-actions")) {
+        els.messageList.querySelectorAll(".message-row.is-actions-open").forEach(item => item.classList.remove("is-actions-open"));
+      }
     });
 
     document.addEventListener("submit", async event => {
@@ -4759,6 +4979,30 @@
       await persist();
       applyTheme();
       toast("气泡 CSS 已保存，去消息里看看效果吧");
+    });
+    $("moodBadgesToggle").addEventListener("change", async event => {
+      state.settings.moodBadges = event.target.checked;
+      await persist();
+      renderMessages();
+    });
+    $("emojiRainToggle").addEventListener("change", async event => {
+      state.settings.emojiRain = event.target.checked;
+      await persist();
+      toast(state.settings.emojiRain ? "关键词表情雨已开启" : "关键词表情雨已关闭");
+    });
+    $("editEmojiRainBtn").addEventListener("click", openEmojiRainEditor);
+    $("dreamLearnToggle").addEventListener("change", async event => {
+      state.settings.dreamLearn = event.target.checked;
+      await persist();
+      toast(state.settings.dreamLearn ? "梦角学语已开启，ta会把你说过的话捡进「学语」字卡" : "梦角学语已关闭");
+    });
+    $("dreamLearnChanceInput").addEventListener("change", async event => {
+      const raw = Number(event.target.value);
+      const chance = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 15;
+      event.target.value = chance;
+      state.settings.dreamLearnChance = chance;
+      await persist();
+      toast(chance > 0 ? `学语触发概率已设为 ${chance}%` : "概率为 0%，ta暂时不会学新话了");
     });
 
     document.addEventListener("change", async event => {
@@ -4993,7 +5237,7 @@
       startCallScheduler();
       els.loadingScreen.hidden = true;
     } catch (error) {
-      els.loadingScreen.innerHTML = `<span class="loading-logo"><span class="icon icon-phone" aria-hidden="true"></span></span><strong>小手机暂时没有打开</strong><span>${esc(error.message || "本地数据库初始化失败")}</span><button class="small-button primary" id="reloadAppBtn" type="button">重新打开</button>`;
+      els.loadingScreen.innerHTML = `<span class="loading-logo"><span class="icon icon-eden" aria-hidden="true"></span></span><strong>伊甸园暂时没有打开</strong><span>${esc(error.message || "本地数据库初始化失败")}</span><button class="small-button primary" id="reloadAppBtn" type="button">重新打开</button>`;
       $("reloadAppBtn").addEventListener("click", () => location.reload());
     }
   }

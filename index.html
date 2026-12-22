@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f4f2">
-  <meta name="description" content="本地优先的字卡小手机，角色、图片、聊天和备份都在自己手里。">
-  <title>字卡小手机</title>
-  <link rel="icon" href="assets/icons/phone-solid.svg" type="image/svg+xml">
+  <meta name="description" content="本地优先的伊甸园，角色、图片、聊天和备份都在自己手里。">
+  <title>伊甸园</title>
+  <link rel="icon" href="assets/icons/eden-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <style id="customBubbleStyle"></style>
   <script src="utils.js" defer></script>
@@ -22,7 +22,7 @@
     <div class="screen" id="screen">
       <header class="status-bar">
         <span id="statusTime">--:--</span>
-        <span class="status-name"><span class="status-dot"></span>字卡小手机</span>
+        <span class="status-name"><span class="status-dot"></span>伊甸园</span>
         <span class="local-badge">本地</span>
       </header>
 
@@ -38,39 +38,39 @@
 
               <div class="app-grid" aria-label="应用">
                 <button class="app-button" type="button" data-nav="chats">
-                  <span class="app-symbol app-pink"><span class="icon icon-chat" aria-hidden="true"></span><span class="notification-dot" data-notification="chats" hidden></span></span>
+                  <span class="app-symbol app-pink"><span class="icon icon-chat-line" aria-hidden="true"></span><span class="notification-dot" data-notification="chats" hidden></span></span>
                   <span>消息</span>
                 </button>
                 <button class="app-button" type="button" data-nav="characters">
-                  <span class="app-symbol app-blue"><span class="icon icon-heart" aria-hidden="true"></span></span>
+                  <span class="app-symbol app-blue"><span class="icon icon-heart-line" aria-hidden="true"></span></span>
                   <span>角色</span>
                 </button>
                 <button class="app-button" type="button" data-nav="cards">
-                  <span class="app-symbol app-lilac"><span class="icon icon-book" aria-hidden="true"></span></span>
+                  <span class="app-symbol app-lilac"><span class="icon icon-cards-line" aria-hidden="true"></span></span>
                   <span>字卡</span>
                 </button>
                 <button class="app-button" type="button" data-nav="ledger">
-                  <span class="app-symbol app-gold"><span class="icon icon-reports" aria-hidden="true"></span></span>
+                  <span class="app-symbol app-gold"><span class="icon icon-wallet-line" aria-hidden="true"></span></span>
                   <span>账本</span>
                 </button>
                 <button class="app-button" type="button" data-nav="mine">
-                  <span class="app-symbol app-sage"><span class="icon icon-reports" aria-hidden="true"></span></span>
+                  <span class="app-symbol app-sage"><span class="icon icon-chart-line" aria-hidden="true"></span></span>
                   <span>数据</span>
                 </button>
                 <button class="app-button" type="button" id="homeWallpaperBtn">
-                  <span class="app-symbol app-peach"><span class="icon icon-computer" aria-hidden="true"></span></span>
+                  <span class="app-symbol app-peach"><span class="icon icon-image-line" aria-hidden="true"></span></span>
                   <span>壁纸</span>
                 </button>
                 <button class="app-button" type="button" data-nav="moments">
-                  <span class="app-symbol app-peach"><span class="icon icon-chat" aria-hidden="true"></span><span class="notification-dot" data-notification="moments" hidden></span></span>
+                  <span class="app-symbol app-peach"><span class="icon icon-camera-line" aria-hidden="true"></span><span class="notification-dot" data-notification="moments" hidden></span></span>
                   <span>朋友圈</span>
                 </button>
                 <button class="app-button" type="button" data-nav="letters">
-                  <span class="app-symbol app-blue"><span class="icon icon-mail" aria-hidden="true"></span><span class="notification-dot" data-notification="letters" hidden></span></span>
+                  <span class="app-symbol app-blue"><span class="icon icon-mail-line" aria-hidden="true"></span><span class="notification-dot" data-notification="letters" hidden></span></span>
                   <span>信箱</span>
                 </button>
                 <button class="app-button" type="button" id="homeTrashBtn">
-                  <span class="app-symbol app-gray"><span class="icon icon-clock" aria-hidden="true"></span></span>
+                  <span class="app-symbol app-gray"><span class="icon icon-trash-line" aria-hidden="true"></span></span>
                   <span>回收站</span>
                 </button>
               </div>
@@ -243,6 +243,8 @@
                 <div class="segmented" role="group" aria-label="主题">
                   <button type="button" data-theme-value="light">浅色</button>
                   <button type="button" data-theme-value="dark">深色</button>
+                  <button type="button" data-theme-value="eden">蛇院</button>
+                  <button type="button" data-theme-value="cream">奶油</button>
                 </div>
               </div>
               <div class="setting-row theme-row">
@@ -270,6 +272,26 @@
                   <button class="text-button" id="changeWallpaperBtn" type="button">更换</button>
                   <button class="text-button muted" id="resetWallpaperBtn" type="button">恢复默认</button>
                 </span>
+              </div>
+              <label class="setting-row">
+                <span>字卡心情小标记</span>
+                <input class="setting-switch" id="moodBadgesToggle" type="checkbox">
+              </label>
+              <label class="setting-row">
+                <span>关键词表情雨</span>
+                <input class="setting-switch" id="emojiRainToggle" type="checkbox">
+              </label>
+              <div class="setting-row">
+                <span>表情雨规则</span>
+                <span class="setting-actions"><button class="text-button" id="editEmojiRainBtn" type="button">自定义规则</button></span>
+              </div>
+              <label class="setting-row">
+                <span>梦角学语</span>
+                <input class="setting-switch" id="dreamLearnToggle" type="checkbox">
+              </label>
+              <div class="setting-row">
+                <span>学语触发概率</span>
+                <span class="setting-actions"><input class="chance-input" id="dreamLearnChanceInput" type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="学语触发概率百分比">%</span>
               </div>
             </div>
           </section>
@@ -378,11 +400,11 @@
       </div>
 
       <nav class="bottom-nav" id="mainNav" aria-label="主导航">
-        <button class="is-active" type="button" data-nav="home" aria-label="桌面"><span class="icon icon-phone" aria-hidden="true"></span><span>桌面</span></button>
-        <button type="button" data-nav="chats" aria-label="消息"><span class="icon icon-chat" aria-hidden="true"></span><span>消息</span><span class="notification-dot" data-notification="chats" hidden></span></button>
-        <button type="button" data-nav="characters" aria-label="角色"><span class="icon icon-heart" aria-hidden="true"></span><span>角色</span></button>
-        <button type="button" data-nav="cards" aria-label="字卡"><span class="icon icon-book" aria-hidden="true"></span><span>字卡</span></button>
-        <button type="button" data-nav="mine" aria-label="我的"><span class="icon icon-computer" aria-hidden="true"></span><span>我的</span></button>
+        <button class="is-active" type="button" data-nav="home" aria-label="桌面"><span class="icon icon-home-line" aria-hidden="true"></span><span>桌面</span></button>
+        <button type="button" data-nav="chats" aria-label="消息"><span class="icon icon-chat-line" aria-hidden="true"></span><span>消息</span><span class="notification-dot" data-notification="chats" hidden></span></button>
+        <button type="button" data-nav="characters" aria-label="角色"><span class="icon icon-heart-line" aria-hidden="true"></span><span>角色</span></button>
+        <button type="button" data-nav="cards" aria-label="字卡"><span class="icon icon-cards-line" aria-hidden="true"></span><span>字卡</span></button>
+        <button type="button" data-nav="mine" aria-label="我的"><span class="icon icon-user-line" aria-hidden="true"></span><span>我的</span></button>
       </nav>
 
       <div class="modal-layer" id="modalLayer" hidden>
@@ -412,10 +434,11 @@
         <img id="viewerImage" alt="放大的聊天图片">
       </div>
 
+      <div class="emoji-rain-layer" id="emojiRainLayer" aria-hidden="true"></div>
       <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
       <div class="loading-screen" id="loadingScreen">
-        <span class="loading-logo"><span class="icon icon-phone" aria-hidden="true"></span></span>
-        <strong>字卡小手机</strong>
+        <span class="loading-logo"><span class="icon icon-eden" aria-hidden="true"></span></span>
+        <strong>伊甸园</strong>
         <span>正在把角色和记录安置好…</span>
       </div>
     </div>

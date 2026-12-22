@@ -80,7 +80,7 @@ server.on("error", error => {
 
 server.listen(PORT, HOST, () => {
   const url = `http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`;
-  console.log(`字卡小手机已启动：${url}`);
+  console.log(`伊甸园已启动：${url}`);
   if (!process.argv.includes("--no-open")) {
     let command;
     if (process.platform === "win32") command = `start "" "${url}"`;
