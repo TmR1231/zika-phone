@@ -86,26 +86,36 @@
           </div>
         </section>
 
-        <section class="view standard-view" id="view-chats" data-view="chats" aria-label="消息">
-          <header class="view-header">
-            <div>
-              <p class="eyebrow">CONVERSATIONS</p>
-              <h1>消息</h1>
+        <section class="view standard-view list-page chats-page" id="view-chats" data-view="chats" aria-label="消息">
+          <div class="list-sticky-top">
+            <header class="list-page-header">
+              <div><p class="eyebrow">MESSAGES</p><h1>消息</h1></div>
+              <button class="list-icon-button" id="newGroupBtn" type="button" aria-label="新建群聊" title="新建群聊"><span class="icon icon-plus-line" aria-hidden="true"></span></button>
+            </header>
+            <div class="list-toolbar">
+              <label class="list-search"><span class="icon icon-search-line" aria-hidden="true"></span><input id="conversationSearch" type="search" placeholder="搜索名字或聊天内容" aria-label="搜索会话" autocomplete="off"></label>
+              <button class="list-manage-button" id="conversationManageBtn" type="button">管理</button>
             </div>
-            <button class="small-button primary" id="newGroupBtn" type="button">新建群聊</button>
-          </header>
-          <div id="conversationList" class="list-stack"></div>
+          </div>
+          <div id="conversationList" class="conversation-list"></div>
+          <div class="selection-dock" id="conversationSelectionDock" hidden>
+            <button class="dock-select-all" id="selectAllConversationsBtn" type="button">全选</button>
+            <span class="dock-count" id="conversationSelectedCount">已选 0 项</span>
+            <div class="dock-actions"><button class="dock-action" id="batchClearMessagesBtn" type="button" disabled>清空记录</button><button class="dock-action is-danger" id="batchDeleteConversationsBtn" type="button" disabled>移入回收站</button></div>
+          </div>
         </section>
 
-        <section class="view standard-view" id="view-characters" data-view="characters" aria-label="角色">
-          <header class="view-header">
-            <div>
-              <p class="eyebrow">CHARACTERS</p>
-              <h1>角色</h1>
+        <section class="view standard-view list-page characters-page" id="view-characters" data-view="characters" aria-label="角色">
+          <div class="list-sticky-top">
+            <header class="list-page-header">
+              <div><p class="eyebrow">CHARACTERS</p><h1>角色</h1></div>
+              <button class="list-icon-button" id="newCharacterBtn" type="button" aria-label="新建角色" title="新建角色"><span class="icon icon-plus-line" aria-hidden="true"></span></button>
+            </header>
+            <div class="list-toolbar">
+              <label class="list-search"><span class="icon icon-search-line" aria-hidden="true"></span><input id="characterSearch" type="search" placeholder="搜索名字或状态" aria-label="搜索角色" autocomplete="off"></label>
             </div>
-            <button class="small-button primary" id="newCharacterBtn" type="button">新建角色</button>
-          </header>
-          <div id="characterList" class="character-grid"></div>
+          </div>
+          <div id="characterList" class="character-list"></div>
         </section>
 
         <section class="view standard-view" id="view-cards" data-view="cards" aria-label="字卡仓库">
@@ -156,13 +166,12 @@
           <div id="cardList" class="list-stack"></div>
         </section>
 
-        <section class="view standard-view" id="view-moments" data-view="moments" aria-label="朋友圈">
-          <header class="view-header">
+        <section class="view standard-view moments-view" id="view-moments" data-view="moments" aria-label="朋友圈">
+          <header class="moments-header">
             <div><p class="eyebrow">MOMENTS</p><h1>朋友圈</h1></div>
-            <button class="small-button primary" id="newMomentBtn" type="button">发一条</button>
+            <button class="moment-create-button" id="newMomentBtn" type="button" aria-label="发一条朋友圈" title="发一条朋友圈"><span class="icon icon-plus-line" aria-hidden="true"></span></button>
           </header>
-          <p class="data-note">你和大家的日子，都放在这里。</p>
-          <div id="momentList" class="social-list"></div>
+          <div id="momentList" class="social-list moments-feed"></div>
         </section>
 
         <section class="view standard-view" id="view-letters" data-view="letters" aria-label="信箱">

@@ -12,6 +12,14 @@
     homeRecentList: $("homeRecentList"),
     conversationList: $("conversationList"),
     characterList: $("characterList"),
+    conversationSearch: $("conversationSearch"),
+    characterSearch: $("characterSearch"),
+    conversationManageBtn: $("conversationManageBtn"),
+    conversationSelectionDock: $("conversationSelectionDock"),
+    conversationSelectedCount: $("conversationSelectedCount"),
+    selectAllConversationsBtn: $("selectAllConversationsBtn"),
+    batchClearMessagesBtn: $("batchClearMessagesBtn"),
+    batchDeleteConversationsBtn: $("batchDeleteConversationsBtn"),
     cardList: $("cardList"),
     cardCount: $("cardCount"),
     cardSearch: $("cardSearch"),
@@ -119,6 +127,15 @@
   let avatarCallback = null;
   let socialImageCallback = null;
   let socialImageKind = "moment";
+  const momentDrafts = new Map();
+  const momentReplyTargets = new Map();
+  const expandedMomentIds = new Set();
+  let openMomentComposerId = null;
+  let openMomentMenuId = null;
+  let conversationQuery = "";
+  let characterQuery = "";
+  let conversationManageMode = false;
+  const selectedConversationIds = new Set();
   let wallpaperRequest = 0;
   let fontRequest = 0;
   let appliedFontAssetId = "";
@@ -699,10 +716,19 @@
     return `${conversation.type === "group" ? `${sender}：` : ""}${content || "一条消息"}`;
   }
 
-  function conversationItemMarkup(conversation, recent = false) {
+  function conversationBodyMarkup(conversation, recent = false) {
     const timestamp = conversationTimestamp(conversation);
     const unread = state.settings.unreadConversationIds.includes(conversation.id);
-    return `<button class="${recent ? "recent-item" : "conversation-item"}" type="button" data-conversation-id="${esc(conversation.id)}">${conversationAvatarMarkup(conversation, recent ? "small" : "")}<span class="item-copy"><span class="item-topline"><span class="item-title">${esc(conversationTitle(conversation))}${conversation.type === "group" ? '<span class="group-badge">群聊</span>' : ""}</span><span class="item-time">${esc(formatListTime(timestamp))}</span></span><span class="item-preview">${esc(messagePreview(conversation))}</span></span>${unread ? '<span class="item-unread-dot" aria-label="未读消息"></span>' : ""}</button>`;
+    return `${conversationAvatarMarkup(conversation, recent ? "small" : "")}<span class="item-copy"><span class="item-topline"><span class="item-title">${esc(conversationTitle(conversation))}${conversation.type === "group" ? '<span class="group-badge">群聊</span>' : ""}</span><span class="item-time">${esc(formatListTime(timestamp))}</span></span><span class="item-preview">${esc(messagePreview(conversation))}</span></span>${unread ? '<span class="item-unread-dot" aria-label="未读消息"></span>' : ""}`;
+  }
+
+  function conversationItemMarkup(conversation, recent = false) {
+    if (recent) return `<button class="recent-item" type="button" data-conversation-id="${esc(conversation.id)}">${conversationBodyMarkup(conversation, true)}</button>`;
+    if (conversationManageMode) {
+      const selected = selectedConversationIds.has(conversation.id);
+      return `<button class="conversation-item conversation-select-item ${selected ? "is-selected" : ""}" type="button" data-select-conversation="${esc(conversation.id)}" aria-pressed="${selected}"><span class="select-indicator" aria-hidden="true">${selected ? "✓" : ""}</span>${conversationBodyMarkup(conversation)}</button>`;
+    }
+    return `<div class="conversation-row" data-conversation-row="${esc(conversation.id)}"><button class="conversation-item" type="button" data-conversation-id="${esc(conversation.id)}">${conversationBodyMarkup(conversation)}</button><button class="row-more-button" type="button" data-conversation-actions="${esc(conversation.id)}" aria-label="管理「${esc(conversationTitle(conversation))}」会话" title="更多操作">⋯</button></div>`;
   }
 
   function renderHome() {
@@ -716,11 +742,74 @@
   }
 
   function renderConversationList() {
-    const conversations = sortedConversations();
+    const scrollView = $("view-chats");
+    const previousScroll = scrollView.scrollTop;
+    const hadContent = els.conversationList.childElementCount > 0;
+    const all = sortedConversations();
+    const activeIds = new Set(all.map(item => item.id));
+    for (const id of [...selectedConversationIds]) if (!activeIds.has(id)) selectedConversationIds.delete(id);
+    const query = conversationQuery.trim().toLowerCase();
+    const conversations = query
+      ? all.filter(item => conversationTitle(item).toLowerCase().includes(query) || messagePreview(item).toLowerCase().includes(query))
+      : all;
+
+    els.conversationManageBtn.disabled = !all.length;
+    els.conversationManageBtn.textContent = conversationManageMode ? "完成" : "管理";
+    els.conversationManageBtn.classList.toggle("is-active", conversationManageMode);
+    scrollView.classList.toggle("is-managing", conversationManageMode);
+    els.conversationSelectionDock.hidden = !conversationManageMode;
+    if (conversationManageMode) {
+      const count = selectedConversationIds.size;
+      els.conversationSelectedCount.textContent = `已选 ${count} 项`;
+      els.batchClearMessagesBtn.disabled = !count;
+      els.batchDeleteConversationsBtn.disabled = !count;
+      els.selectAllConversationsBtn.textContent = conversations.length && conversations.every(item => selectedConversationIds.has(item.id)) ? "全不选" : "全选";
+    }
+
     els.conversationList.innerHTML = conversations.length
       ? conversations.map(item => conversationItemMarkup(item)).join("")
-      : emptyState("chat", "还没有会话", activeCharacters().length ? "从角色里选一个人开口，或者新建一场群聊。" : "先新建一个角色，再给这里留下第一句话。", activeCharacters().length ? "new-group" : "new-character", activeCharacters().length ? "新建群聊" : "新建角色");
+      : query
+        ? '<div class="list-no-result">没有找到匹配的会话</div>'
+        : emptyState("chat", "还没有会话", activeCharacters().length ? "从角色里选一个人开口，或者新建一场群聊。" : "先新建一个角色，再给这里留下第一句话。", activeCharacters().length ? "new-group" : "new-character", activeCharacters().length ? "新建群聊" : "新建角色");
     hydrateImages(els.conversationList);
+    if (hadContent) scrollView.scrollTop = previousScroll;
+  }
+
+  function exitConversationManageMode() {
+    conversationManageMode = false;
+    selectedConversationIds.clear();
+    renderConversationList();
+  }
+
+  function toggleConversationSelection(id) {
+    if (selectedConversationIds.has(id)) selectedConversationIds.delete(id);
+    else selectedConversationIds.add(id);
+    renderConversationList();
+  }
+
+  function openConversationActions(conversationId) {
+    const conversation = conversationById(conversationId);
+    if (!conversation || conversation.deletedAt) return;
+    const count = state.messages.filter(item => item.conversationId === conversation.id && !item.deletedAt).length;
+    openSheet("会话操作", `
+      <div class="sheet-conversation-summary">${conversationAvatarMarkup(conversation, "small")}<div><strong>${esc(conversationTitle(conversation))}</strong><p>${conversation.type === "group" ? "群聊" : "私聊"} · ${count} 条消息</p></div></div>
+      <div class="form-stack conversation-action-stack">
+        <button class="setting-button" id="openConversationFromSheetBtn" type="button">进入聊天</button>
+        <button class="setting-button" id="clearConversationFromSheetBtn" type="button">清空聊天记录<small>保留会话与角色，记录进回收站，可整批恢复</small></button>
+        <button class="danger-button" id="deleteConversationFromSheetBtn" type="button">把会话移入回收站<small>从列表收起，聊天记录一起保留，可恢复</small></button>
+      </div>`);
+    $("openConversationFromSheetBtn").addEventListener("click", async () => {
+      await closeSheet();
+      openConversation(conversation.id);
+    });
+    $("clearConversationFromSheetBtn").addEventListener("click", async () => {
+      await closeSheet();
+      await clearConversationMessages(conversation.id);
+    });
+    $("deleteConversationFromSheetBtn").addEventListener("click", async () => {
+      await closeSheet();
+      await deleteConversation(conversation.id);
+    });
   }
 
   function statusForCharacter(character) {
@@ -750,11 +839,24 @@
   }
 
   function renderCharacters() {
-    const characters = activeCharacters().sort((a, b) => a.createdAt - b.createdAt);
-    els.characterList.innerHTML = characters.length
-      ? characters.map(character => `<article class="character-card">${avatarMarkup(character, "large")}<strong class="character-name">${esc(character.name)}</strong><p class="character-status">${esc(statusForCharacter(character))}</p>${anniversaryText(character) ? `<p class="character-anniversary">${esc(anniversaryText(character))}</p>` : ""}<div class="character-actions"><button class="character-chat" type="button" data-chat-character="${esc(character.id)}">进入聊天</button><button class="character-edit" type="button" data-edit-character="${esc(character.id)}">编辑</button></div></article>`).join("")
-      : emptyState("heart", "这里还空着", "新建第一个角色，给ta名字、头像和想说的话。", "new-character", "新建第一个角色");
+    const scrollView = $("view-characters");
+    const previousScroll = scrollView.scrollTop;
+    const hadContent = els.characterList.childElementCount > 0;
+    const query = characterQuery.trim().toLowerCase();
+    const rows = activeCharacters()
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map(character => ({ character, status: statusForCharacter(character) }))
+      .filter(({ character, status }) => !query || character.name.toLowerCase().includes(query) || status.toLowerCase().includes(query));
+    els.characterList.innerHTML = rows.length
+      ? rows.map(({ character, status }) => {
+        const anniversary = anniversaryText(character);
+        return `<article class="character-card"><button class="character-main" type="button" data-chat-character="${esc(character.id)}" aria-label="和 ${esc(character.name)} 聊天">${avatarMarkup(character)}<span class="character-info"><strong class="character-name">${esc(character.name)}</strong><span class="character-status">${esc(status)}</span>${anniversary ? `<span class="character-anniversary">${esc(anniversary)}</span>` : ""}</span></button><button class="character-edit-icon" type="button" data-edit-character="${esc(character.id)}" aria-label="编辑 ${esc(character.name)}" title="编辑角色"><span class="icon icon-edit-line" aria-hidden="true"></span></button></article>`;
+      }).join("")
+      : query
+        ? '<div class="list-no-result">没有找到匹配的角色</div>'
+        : emptyState("heart", "这里还空着", "新建第一个角色，给ta名字、头像和想说的话。", "new-character", "新建第一个角色");
     hydrateImages(els.characterList);
+    if (hadContent) scrollView.scrollTop = previousScroll;
   }
 
   function renderCardFilters() {
@@ -959,23 +1061,97 @@
     return state.moments.filter(moment => !moment.deletedAt).sort((a, b) => b.createdAt - a.createdAt);
   }
 
+  function formatMomentTime(timestamp) {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diff = Math.max(0, now.getTime() - timestamp);
+    if (diff < 60 * 1000) return "刚刚";
+    if (diff < 60 * 60 * 1000) return `${Math.floor(diff / 60000)} 分钟前`;
+    if (sameDay(date, now)) return `${Math.max(1, Math.floor(diff / 3600000))} 小时前`;
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (sameDay(date, yesterday)) return "昨天";
+    if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日`;
+    return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+  }
+
+  function formatMomentLikes(likes) {
+    if (!likes.length) return "";
+    const names = likes.slice(0, 4).map(socialName).join("、");
+    return likes.length > 4 ? `${names} 等 ${likes.length} 人赞过` : `${names} 赞过`;
+  }
+
   function momentMarkup(moment) {
     const person = socialPerson(moment.authorId);
-    const liked = moment.likes.includes("me");
-    const likes = moment.likes.length ? `${moment.likes.map(socialName).join("、")} 觉得很赞` : "还没有赞";
-    const comments = moment.comments.map(comment => {
-      const target = comment.replyTo ? moment.comments.find(item => item.id === comment.replyTo) : null;
-      return `<div class="moment-comment"><strong>${esc(socialName(comment.authorId))}</strong>${target ? `<span> 回复 ${esc(socialName(target.authorId))}</span>` : ""}：${esc(comment.text)}${comment.authorId !== "me" ? `<button type="button" data-reply-comment="${esc(moment.id)}" data-comment-author="${esc(comment.id)}">回复</button>` : ""}</div>`;
+    const likesList = Array.isArray(moment.likes) ? moment.likes : [];
+    const commentList = Array.isArray(moment.comments) ? moment.comments : [];
+    const liked = likesList.includes("me");
+    const likesText = formatMomentLikes(likesList);
+    const comments = commentList.map(comment => {
+      const target = comment.replyTo ? commentList.find(item => item.id === comment.replyTo) : null;
+      const body = `<strong>${esc(socialName(comment.authorId))}</strong>${target ? `<span class="moment-comment-reply">回复 ${esc(socialName(target.authorId))}</span>` : ""}<span class="moment-comment-text">${esc(comment.text)}</span>`;
+      return comment.authorId !== "me"
+        ? `<button type="button" class="moment-comment is-replyable" data-reply-comment="${esc(moment.id)}" data-comment-author="${esc(comment.id)}" title="点击回复 ${esc(socialName(comment.authorId))}">${body}</button>`
+        : `<div class="moment-comment">${body}</div>`;
     }).join("");
-    return `<article class="moment-card" data-moment-id="${esc(moment.id)}"><header class="social-author">${avatarMarkup(person, "small")}<div><strong>${esc(person.name)}</strong><p>${esc(formatFullTime(moment.createdAt))}</p></div><button class="text-button muted" type="button" data-delete-moment="${esc(moment.id)}" aria-label="删除这条朋友圈">删除</button></header>${moment.text ? `<p class="moment-text">${esc(moment.text)}</p>` : ""}${moment.assetId ? `<button class="social-image" type="button" data-view-image="${esc(moment.assetId)}"><img data-image-asset="${esc(moment.assetId)}" alt="朋友圈图片"></button>` : ""}<div class="moment-actions"><button type="button" data-like-moment="${esc(moment.id)}" class="${liked ? "is-liked" : ""}">${liked ? "♥" : "♡"} 赞</button><span>${esc(likes)}</span></div><div class="moment-comments">${comments}<form class="moment-comment-form" data-comment-form="${esc(moment.id)}"><input data-comment-input="${esc(moment.id)}" maxlength="500" placeholder="写条评论…"><button class="small-button" type="submit">发送</button></form></div></article>`;
+    const imageMarkup = moment.assetId
+      ? `<button class="social-image moment-image" type="button" data-view-image="${esc(moment.assetId)}" aria-label="查看这条朋友圈的大图"><img data-image-asset="${esc(moment.assetId)}" alt="${esc(person.name)}分享的图片"></button>`
+      : "";
+    const actionsMarkup = `<div class="moment-action-bar"><button type="button" class="moment-icon-button moment-like-button ${liked ? "is-liked" : ""}" data-like-moment="${esc(moment.id)}" aria-label="${liked ? "取消赞" : "赞"}" aria-pressed="${liked}" title="${liked ? "取消赞" : "赞"}"><span class="icon ${liked ? "icon-heart" : "icon-heart-line"}" aria-hidden="true"></span></button><button type="button" class="moment-icon-button moment-comment-button ${openMomentComposerId === moment.id ? "is-active" : ""}" data-comment-toggle="${esc(moment.id)}" aria-label="评论" aria-expanded="${openMomentComposerId === moment.id}" title="评论"><span class="icon icon-chat-line" aria-hidden="true"></span></button></div>`;
+    const likesMarkup = likesText ? `<p class="moment-likes">${esc(likesText)}</p>` : "";
+    const textMarkup = moment.text
+      ? `<div class="moment-text-wrap ${moment.assetId ? "has-media" : ""}" data-moment-tap="${esc(moment.id)}"><p class="moment-text ${moment.text.length > 120 && !expandedMomentIds.has(moment.id) ? "is-collapsed" : ""}">${esc(moment.text)}</p>${moment.text.length > 120 ? `<button class="moment-expand-button" type="button" data-expand-moment="${esc(moment.id)}" aria-expanded="${expandedMomentIds.has(moment.id)}">${expandedMomentIds.has(moment.id) ? "收起" : "更多"}</button>` : ""}</div>`
+      : "";
+    const contentOrder = moment.assetId ? `${imageMarkup}${actionsMarkup}${likesMarkup}${textMarkup}` : `${textMarkup}${actionsMarkup}${likesMarkup}`;
+    const composerOpen = openMomentComposerId === moment.id;
+    const storedReplyTo = momentReplyTargets.get(moment.id) || "";
+    const replyTarget = storedReplyTo ? commentList.find(item => item.id === storedReplyTo) : null;
+    const replyTo = replyTarget ? replyTarget.id : "";
+    const draft = momentDrafts.get(moment.id) || "";
+    const composerMarkup = `<div class="moment-composer" data-moment-composer="${esc(moment.id)}"${composerOpen ? "" : " hidden"}>${replyTarget ? `<div class="moment-reply-banner"><span>回复 ${esc(socialName(replyTarget.authorId))}</span><button type="button" data-cancel-reply="${esc(moment.id)}" aria-label="取消回复">×</button></div>` : ""}<form class="moment-comment-form" data-comment-form="${esc(moment.id)}"><input data-comment-input="${esc(moment.id)}" data-reply-to="${esc(replyTo)}" value="${esc(draft)}" maxlength="500" placeholder="${replyTarget ? "回复这条评论…" : "写条评论…"}" aria-label="评论内容" autocomplete="off"><button class="moment-send-button" type="submit" aria-label="发送评论" title="发送评论"><span class="icon icon-send" aria-hidden="true"></span></button></form></div>`;
+    const menuOpen = openMomentMenuId === moment.id;
+    return `<article class="moment-card ${menuOpen ? "is-menu-open" : ""}" data-moment-id="${esc(moment.id)}"><header class="social-author moment-author">${avatarMarkup(person, "small")}<div class="moment-author-meta"><strong>${esc(person.name)}</strong><time datetime="${new Date(moment.createdAt).toISOString()}" title="${esc(formatFullTime(moment.createdAt))}">${esc(formatMomentTime(moment.createdAt))}</time></div><button class="moment-more-button" type="button" data-moment-menu="${esc(moment.id)}" aria-label="更多操作" aria-expanded="${menuOpen}">⋯</button></header>${contentOrder}${commentList.length ? `<div class="moment-comments">${comments}</div>` : ""}${composerMarkup}<div class="moment-actions-popover"${menuOpen ? "" : " hidden"}><button type="button" data-like-moment="${esc(moment.id)}">${liked ? "取消赞" : "赞一下"}</button><button type="button" data-comment-toggle="${esc(moment.id)}">写评论</button><button type="button" class="is-danger" data-delete-moment="${esc(moment.id)}">删除</button></div></article>`;
   }
 
   function renderMoments() {
+    const scrollView = $("view-moments");
+    const previousScroll = scrollView.scrollTop;
+    const hadContent = els.momentList.childElementCount > 0;
     const moments = activeMoments();
     els.momentList.innerHTML = moments.length
       ? moments.map(momentMarkup).join("")
-      : emptyState("chat", "朋友圈还空着", "写下第一条，或者等角色也来这里分享一点日常。", "new-moment", "发一条朋友圈");
+      : emptyState("camera-line", "朋友圈还空着", "写下第一条，或者等角色也来这里分享一点日常。", "new-moment", "发一条朋友圈");
     hydrateImages(els.momentList);
+    if (hadContent) scrollView.scrollTop = previousScroll;
+  }
+
+  function syncMomentMenuDOM() {
+    els.momentList.querySelectorAll(".moment-card").forEach(card => {
+      const open = card.dataset.momentId === openMomentMenuId;
+      card.classList.toggle("is-menu-open", open);
+      card.querySelector(".moment-more-button")?.setAttribute("aria-expanded", String(open));
+      const menu = card.querySelector(".moment-actions-popover");
+      if (menu) menu.hidden = !open;
+    });
+  }
+
+  function toggleMomentMenu(momentId) {
+    openMomentMenuId = openMomentMenuId === momentId ? null : momentId;
+    syncMomentMenuDOM();
+  }
+
+  function toggleMomentCommentComposer(momentId, replyTo = "") {
+    if (openMomentComposerId === momentId && !replyTo) {
+      openMomentComposerId = null;
+      momentReplyTargets.delete(momentId);
+    } else {
+      openMomentComposerId = momentId;
+      if (replyTo) momentReplyTargets.set(momentId, replyTo);
+    }
+    renderMoments();
+    if (openMomentComposerId) {
+      els.momentList.querySelector(`[data-comment-input="${CSS.escape(openMomentComposerId)}"]`)?.focus();
+    }
   }
 
   function chooseSocialImage(callback, kind) {
@@ -987,21 +1163,27 @@
 
   function openMomentComposer() {
     openSheet("发一条朋友圈", `
-      <form class="form-stack" id="momentForm">
-        <label class="field"><span>想分享什么</span><textarea id="momentText" maxlength="4000" placeholder="今天发生了什么？"></textarea></label>
+      <form class="form-stack moment-sheet-form" id="momentForm">
+        <label class="field moment-sheet-field"><span>分享此刻</span><textarea id="momentText" maxlength="4000" placeholder="今天想记录什么？"></textarea></label>
         <input type="hidden" id="momentAssetId">
-        <div class="inline-buttons"><button class="small-button" id="momentImageBtn" type="button">加一张图片</button><button class="text-button muted" id="momentImageRemoveBtn" type="button">移除</button></div>
-        <p class="data-note" id="momentImageNote">可以只发文字，也可以只发图片。</p>
-        <div class="form-actions"><button class="small-button" id="cancelMomentBtn" type="button">取消</button><button class="small-button primary" type="submit">发出去</button></div>
+        <div class="moment-sheet-media" id="momentImagePreview" hidden><img id="momentImageThumb" alt="已选择的图片"><button type="button" class="moment-sheet-remove" id="momentImageRemoveBtn" aria-label="移除图片">×</button></div>
+        <div class="moment-sheet-tools"><button class="moment-sheet-pick" id="momentImageBtn" type="button"><span class="icon icon-image-line" aria-hidden="true"></span><span>添加图片</span></button><span class="moment-sheet-tip" id="momentImageNote">文字、图片，或者只留一张照片。</span></div>
+        <div class="form-actions moment-sheet-actions"><button class="small-button" id="cancelMomentBtn" type="button">取消</button><button class="small-button primary" type="submit">分享</button></div>
       </form>`);
     $("momentImageBtn").addEventListener("click", () => chooseSocialImage(id => {
       $("momentAssetId").value = id;
-      $("momentImageNote").textContent = "已经选好一张图片";
       modalTempAssets.add(id);
+      $("momentImageNote").textContent = "已选 1 张图片";
+      $("momentImagePreview").hidden = false;
+      getAssetURL(id).then(url => {
+        if (url && $("momentAssetId")?.value === id) $("momentImageThumb").src = url;
+      });
     }, "moment"));
     $("momentImageRemoveBtn").addEventListener("click", () => {
       $("momentAssetId").value = "";
-      $("momentImageNote").textContent = "可以只发文字，也可以只发图片。";
+      $("momentImageThumb").removeAttribute("src");
+      $("momentImagePreview").hidden = true;
+      $("momentImageNote").textContent = "文字、图片，或者只留一张照片。";
     });
     $("cancelMomentBtn").addEventListener("click", closeSheet);
     $("momentForm").addEventListener("submit", async event => {
@@ -1041,10 +1223,12 @@
   async function toggleMomentLike(momentId, authorId) {
     const moment = state.moments.find(item => item.id === momentId && !item.deletedAt);
     if (!moment) return;
-    const index = moment.likes.indexOf(authorId);
+    const likes = Array.isArray(moment.likes) ? moment.likes : (moment.likes = []);
+    const index = likes.indexOf(authorId);
     const added = index < 0;
-    if (added) moment.likes.push(authorId);
-    else moment.likes.splice(index, 1);
+    if (added) likes.push(authorId);
+    else likes.splice(index, 1);
+    if (authorId === "me") openMomentMenuId = null;
     if (authorId !== "me" && added) markMomentUnread(moment.id);
     await persist();
     renderMoments();
@@ -1054,8 +1238,14 @@
   async function addMomentComment(momentId, authorId, text, replyTo = null) {
     const moment = state.moments.find(item => item.id === momentId && !item.deletedAt);
     if (!moment || !String(text || "").trim()) return null;
+    if (!Array.isArray(moment.comments)) moment.comments = [];
     const comment = { id: uid("comment"), authorId, text: String(text).trim().slice(0, 500), replyTo, createdAt: Date.now() };
     moment.comments.push(comment);
+    if (authorId === "me") {
+      momentDrafts.delete(momentId);
+      momentReplyTargets.delete(momentId);
+      if (openMomentComposerId === momentId) openMomentComposerId = null;
+    }
     if (authorId !== "me") markMomentUnread(moment.id);
     await persist();
     renderMoments();
@@ -1073,6 +1263,10 @@
     if (!moment) return;
     const approved = await confirmAction("删除这条朋友圈？", "它和下面的评论会先进入回收站，不会直接消失。", "移到回收站");
     if (!approved) return;
+    if (openMomentMenuId === id) openMomentMenuId = null;
+    if (openMomentComposerId === id) openMomentComposerId = null;
+    momentDrafts.delete(id);
+    momentReplyTargets.delete(id);
     moveToTrash("moment", moment, moment.text.slice(0, 60) || "一条图片朋友圈");
     await persist();
     renderAll();
@@ -2696,16 +2890,28 @@
   }
 
   async function deleteConversation(id) {
-    const conversation = conversationById(id);
-    if (!conversation || conversation.deletedAt) return;
-    const approved = await confirmAction("把会话移到回收站？", `「${conversationTitle(conversation)}」的消息会一起保留，恢复会话后还能接着看。`, "移到回收站");
-    if (!approved) return;
-    moveToTrash("conversation", conversation, conversationTitle(conversation));
-    cancelReplyJob(id);
-    if (activeConversationId === id) closeConversation();
+    await deleteConversationsToTrash([id]);
+  }
+
+  async function deleteConversationsToTrash(ids) {
+    const uniqueIds = [...new Set(ids)].filter(id => conversationById(id) && !conversationById(id).deletedAt);
+    if (!uniqueIds.length) return false;
+    const approved = uniqueIds.length === 1
+      ? await confirmAction("把会话移到回收站？", `「${conversationTitle(conversationById(uniqueIds[0]))}」的消息会一起保留，恢复会话后还能接着看。`, "移到回收站")
+      : await confirmAction("把选中的会话移到回收站？", `共 ${uniqueIds.length} 个会话会从列表移除，聊天记录一起保留。之后可在回收站逐个恢复。`, "移到回收站");
+    if (!approved) return false;
+    const idSet = new Set(uniqueIds);
+    for (const id of uniqueIds) {
+      const conversation = conversationById(id);
+      moveToTrash("conversation", conversation, conversationTitle(conversation));
+      cancelReplyJob(id);
+    }
+    state.settings.unreadConversationIds = state.settings.unreadConversationIds.filter(id => !idSet.has(id));
+    if (activeConversationId && idSet.has(activeConversationId)) closeConversation();
     await persist();
     renderAll();
-    toast("会话已放进回收站");
+    toast(uniqueIds.length === 1 ? "会话已放进回收站" : `已将 ${uniqueIds.length} 个会话放进回收站`);
+    return true;
   }
 
   async function moveCardsToTrash(cards) {
@@ -2751,15 +2957,22 @@
   }
 
   async function clearConversationMessages(conversationId) {
-    const conversation = conversationById(conversationId);
-    if (!conversation || conversation.deletedAt) return;
-    const messages = state.messages.filter(item => item.conversationId === conversationId && !item.deletedAt);
+    await clearConversationRecords([conversationId]);
+  }
+
+  async function clearConversationRecords(ids) {
+    const uniqueIds = [...new Set(ids)].filter(id => conversationById(id) && !conversationById(id).deletedAt);
+    if (!uniqueIds.length) return false;
+    const idSet = new Set(uniqueIds);
+    const messages = state.messages.filter(item => idSet.has(item.conversationId) && !item.deletedAt);
     if (!messages.length) {
-      toast("这个会话里已经没有可清空的记录了");
-      return;
+      toast(uniqueIds.length === 1 ? "这个会话里已经没有可清空的记录了" : "所选会话里没有可清空的记录了");
+      return false;
     }
-    const approved = await confirmAction("一键清空这个会话的记录？", `${messages.length} 条消息会整批移入回收站，会话和角色都保留。以后想找回时，可以整批恢复。`, "清空记录");
-    if (!approved) return;
+    const approved = uniqueIds.length === 1
+      ? await confirmAction("一键清空这个会话的记录？", `${messages.length} 条消息会整批移入回收站，会话和角色都保留。以后想找回时，可以整批恢复。`, "清空记录")
+      : await confirmAction("批量清空所选会话的记录？", `${uniqueIds.length} 个会话共 ${messages.length} 条消息会打包成一批移入回收站，会话和角色都保留。之后可在回收站一键恢复这一整批。`, "清空记录");
+    if (!approved) return false;
     const deletedAt = Date.now();
     const messageIds = [];
     for (const message of messages) {
@@ -2769,15 +2982,18 @@
     state.trash.push({
       id: uid("trash"),
       kind: "messageBatch",
-      targetId: conversationId,
+      targetId: uniqueIds[0],
+      conversationIds: uniqueIds,
       messageIds,
-      label: `${conversationTitle(conversation)}的 ${messageIds.length} 条消息`,
+      label: uniqueIds.length === 1 ? `${conversationTitle(conversationById(uniqueIds[0]))}的 ${messageIds.length} 条消息` : `所选 ${uniqueIds.length} 个会话的 ${messageIds.length} 条消息`,
       deletedAt
     });
-    cancelReplyJob(conversationId);
+    for (const id of uniqueIds) cancelReplyJob(id);
+    state.settings.unreadConversationIds = state.settings.unreadConversationIds.filter(id => !idSet.has(id));
     await persist();
     renderAll();
-    toast(`已清空 ${messageIds.length} 条消息，可在回收站整批恢复`, 3200);
+    toast(uniqueIds.length === 1 ? `已清空 ${messageIds.length} 条消息，可在回收站整批恢复` : `已清空 ${uniqueIds.length} 个会话的 ${messageIds.length} 条消息，可在回收站整批恢复`, 3200);
+    return true;
   }
 
   function trashTarget(entry) {
@@ -3139,6 +3355,10 @@
 
   function navigate(view) {
     if (!["home", "chats", "characters", "cards", "moments", "letters", "ledger", "mine"].includes(view)) return;
+    if (view !== "chats" && conversationManageMode) {
+      conversationManageMode = false;
+      selectedConversationIds.clear();
+    }
     if (!els.conversationView.hidden) closeConversation();
     currentView = view;
     if (view === "moments") clearMomentUnread();
@@ -4699,6 +4919,16 @@
         else if (action.dataset.action === "new-letter") openLetterComposer();
         return;
       }
+      const selectConversationButton = target.closest("[data-select-conversation]");
+      if (selectConversationButton) {
+        toggleConversationSelection(selectConversationButton.dataset.selectConversation);
+        return;
+      }
+      const conversationActionsButton = target.closest("[data-conversation-actions]");
+      if (conversationActionsButton) {
+        openConversationActions(conversationActionsButton.dataset.conversationActions);
+        return;
+      }
       const conversationButton = target.closest("[data-conversation-id]");
       if (conversationButton) {
         openConversation(conversationButton.dataset.conversationId);
@@ -4790,6 +5020,36 @@
         await deleteMessage(deleteMessageButton.dataset.deleteMessage);
         return;
       }
+      const expandMomentButton = target.closest("[data-expand-moment]");
+      if (expandMomentButton) {
+        const momentId = expandMomentButton.dataset.expandMoment;
+        const willExpand = !expandedMomentIds.has(momentId);
+        if (willExpand) expandedMomentIds.add(momentId);
+        else expandedMomentIds.delete(momentId);
+        const wrap = expandMomentButton.closest(".moment-text-wrap");
+        wrap?.querySelector(".moment-text")?.classList.toggle("is-collapsed", !willExpand);
+        expandMomentButton.textContent = willExpand ? "收起" : "更多";
+        expandMomentButton.setAttribute("aria-expanded", String(willExpand));
+        return;
+      }
+      const momentMenuButton = target.closest("[data-moment-menu]");
+      if (momentMenuButton) {
+        toggleMomentMenu(momentMenuButton.dataset.momentMenu);
+        return;
+      }
+      const commentToggleButton = target.closest("[data-comment-toggle]");
+      if (commentToggleButton) {
+        toggleMomentCommentComposer(commentToggleButton.dataset.commentToggle);
+        return;
+      }
+      const cancelReplyButton = target.closest("[data-cancel-reply]");
+      if (cancelReplyButton) {
+        const momentId = cancelReplyButton.dataset.cancelReply;
+        momentReplyTargets.delete(momentId);
+        renderMoments();
+        els.momentList.querySelector(`[data-comment-input="${CSS.escape(momentId)}"]`)?.focus();
+        return;
+      }
       const likeMomentButton = target.closest("[data-like-moment]");
       if (likeMomentButton) {
         await toggleMomentLike(likeMomentButton.dataset.likeMoment, "me");
@@ -4797,16 +5057,12 @@
       }
       const replyCommentButton = target.closest("[data-reply-comment]");
       if (replyCommentButton) {
-        const input = els.momentList.querySelector(`[data-comment-input="${CSS.escape(replyCommentButton.dataset.replyComment)}"]`);
-        if (input) {
-          input.dataset.replyTo = replyCommentButton.dataset.commentAuthor;
-          input.placeholder = "回复这条评论…";
-          input.focus();
-        }
+        toggleMomentCommentComposer(replyCommentButton.dataset.replyComment, replyCommentButton.dataset.commentAuthor);
         return;
       }
       const deleteMomentButton = target.closest("[data-delete-moment]");
       if (deleteMomentButton) {
+        openMomentMenuId = null;
         await deleteMoment(deleteMomentButton.dataset.deleteMoment);
         return;
       }
@@ -4838,6 +5094,16 @@
       const imageButton = target.closest("[data-view-image]");
       if (imageButton) await openImage(imageButton.dataset.viewImage);
 
+      const momentTapTarget = !imageButton && target.closest("[data-moment-tap]");
+      if (momentTapTarget && !target.closest("button, a, input, textarea")) {
+        toggleMomentMenu(momentTapTarget.dataset.momentTap);
+        return;
+      }
+      if (openMomentMenuId && !target.closest(".moment-actions-popover")) {
+        openMomentMenuId = null;
+        syncMomentMenuDOM();
+      }
+
       const plainBubble = !imageButton && target.closest(".message-content")?.querySelector(":scope > .message-bubble:not(button):not(.knowledge-message-bubble):not(.gringotts-message-card)");
       if (plainBubble && target.closest(".message-bubble") === plainBubble) {
         const row = plainBubble.closest(".message-row");
@@ -4847,6 +5113,11 @@
       } else if (!target.closest(".message-actions")) {
         els.messageList.querySelectorAll(".message-row.is-actions-open").forEach(item => item.classList.remove("is-actions-open"));
       }
+    });
+
+    document.addEventListener("input", event => {
+      const input = event.target.closest?.("[data-comment-input]");
+      if (input) momentDrafts.set(input.dataset.commentInput, input.value);
     });
 
     document.addEventListener("submit", async event => {
@@ -4860,14 +5131,46 @@
         toast("先写一句评论");
         return;
       }
-      const replyTo = input.dataset.replyTo || null;
+      const replyTo = input.dataset.replyTo || momentReplyTargets.get(momentId) || null;
       input.value = "";
-      delete input.dataset.replyTo;
       await addMomentComment(momentId, "me", text, replyTo);
     });
 
     $("newCharacterBtn").addEventListener("click", () => openCharacterForm());
     $("newGroupBtn").addEventListener("click", () => openGroupForm());
+    els.conversationSearch.addEventListener("input", event => {
+      conversationQuery = event.target.value;
+      renderConversationList();
+    });
+    els.characterSearch.addEventListener("input", event => {
+      characterQuery = event.target.value;
+      renderCharacters();
+    });
+    els.conversationManageBtn.addEventListener("click", () => {
+      if (conversationManageMode) exitConversationManageMode();
+      else {
+        conversationManageMode = true;
+        renderConversationList();
+      }
+    });
+    els.selectAllConversationsBtn.addEventListener("click", () => {
+      const query = conversationQuery.trim().toLowerCase();
+      const visible = sortedConversations().filter(item => !query || conversationTitle(item).toLowerCase().includes(query) || messagePreview(item).toLowerCase().includes(query));
+      const allSelected = visible.length > 0 && visible.every(item => selectedConversationIds.has(item.id));
+      for (const item of visible) {
+        if (allSelected) selectedConversationIds.delete(item.id);
+        else selectedConversationIds.add(item.id);
+      }
+      renderConversationList();
+    });
+    els.batchClearMessagesBtn.addEventListener("click", async () => {
+      const ok = await clearConversationRecords([...selectedConversationIds]);
+      if (ok) exitConversationManageMode();
+    });
+    els.batchDeleteConversationsBtn.addEventListener("click", async () => {
+      const ok = await deleteConversationsToTrash([...selectedConversationIds]);
+      if (ok) exitConversationManageMode();
+    });
     $("newMomentBtn").addEventListener("click", openMomentComposer);
     $("newLetterBtn").addEventListener("click", openLetterComposer);
     $("newLedgerEntryBtn").addEventListener("click", () => openLedgerEntryForm());
@@ -5213,6 +5516,10 @@
       else if (!els.callView.hidden) endActiveCallByUser();
       else if (!els.imageViewer.hidden) closeImageViewer();
       else if (!els.modalLayer.hidden) closeSheet();
+      else if (openMomentMenuId) {
+        openMomentMenuId = null;
+        syncMomentMenuDOM();
+      } else if (conversationManageMode && currentView === "chats") exitConversationManageMode();
       else if (!els.conversationView.hidden) closeConversation();
     });
     document.addEventListener("visibilitychange", updateClock);
