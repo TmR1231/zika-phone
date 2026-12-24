@@ -2464,8 +2464,7 @@ html[data-bubble="miffy"] .message-bubble.image-only::after {
   gap: 12px;
 }
 
-.moment-card,
-.letter-card {
+.moment-card {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -2577,161 +2576,296 @@ html[data-bubble="miffy"] .message-bubble.image-only::after {
   font-size: 11px;
 }
 
-.mailbox-hero {
-  position: relative;
-  min-height: 92px;
-  padding: 18px;
-  overflow: hidden;
+.letter-filter-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--line));
-  border-radius: 24px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--blue-soft) 72%, var(--surface-solid)), var(--surface));
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 18px 8px;
 }
 
-.mailbox-hero::before {
-  content: "";
-  position: absolute;
-  width: 130px;
-  height: 130px;
-  top: -72px;
-  right: -64px;
-  border: 1px solid color-mix(in srgb, var(--blue) 22%, transparent);
-  border-radius: 50%;
-  box-shadow: 0 0 0 8px color-mix(in srgb, var(--blue) 5%, transparent), 0 0 0 9px color-mix(in srgb, var(--blue) 16%, transparent);
+.letter-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
-.mailbox-hero-mark {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  color: var(--blue);
-  border: 1px solid color-mix(in srgb, var(--blue) 22%, transparent);
-  border-radius: 15px 15px 15px 5px;
-  background: color-mix(in srgb, var(--blue-soft) 70%, var(--surface-solid));
-  transform: rotate(-4deg);
-}
-
-.mailbox-hero-mark .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.mailbox-hero-copy {
-  position: relative;
-  min-width: 0;
-}
-
-.mailbox-hero-copy strong {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.mailbox-hero-copy p {
-  margin-top: 6px;
+.letter-tabs button {
+  padding: 5px 12px;
+  border-radius: 999px;
   color: var(--ink-soft);
-  font-size: 10px;
+  background: transparent;
+  font-size: 11.5px;
+  line-height: 1.2;
 }
 
-.mailbox-postmark {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  margin-left: auto;
-  display: grid;
-  place-items: center;
+.letter-tabs button.is-active {
+  color: var(--ink);
+  background: var(--surface-solid);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-weight: 620;
+}
+
+#letterCharacterFilter {
+  max-width: 100px;
+  padding: 4px 2px;
+  border: 0;
+  color: var(--ink-soft);
+  background: transparent;
+  box-shadow: none;
+  font-size: 11px;
+}
+
+#letterCharacterFilter:focus {
+  box-shadow: none;
+}
+
+.letter-caption-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 18px 10px;
+}
+
+.letter-summary {
+  margin: 0;
   color: var(--ink-faint);
-  border: 1px dashed currentColor;
-  border-radius: 50%;
-  font-size: 8px;
-  letter-spacing: 0.12em;
-  transform: rotate(10deg);
+  font-size: 10.5px;
 }
 
-.mailbox-note {
-  margin: 10px 2px 0;
-  line-height: 1.6;
+.letter-mark-all {
+  padding: 2px 0;
+  color: var(--accent-deep);
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 450;
 }
 
-.letter-filters {
-  margin: 14px 0;
+.letters-page.is-managing {
+  padding-bottom: 96px;
 }
 
 .letter-list {
-  gap: 14px;
-}
-
-.letter-card {
-  position: relative;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 18px;
-  background: linear-gradient(155deg, var(--surface), color-mix(in srgb, var(--surface-soft) 45%, var(--surface)));
-}
-
-.letter-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 18px;
-  right: 18px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
-}
-
-.letter-card.letter-sent::before {
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--blue) 55%, transparent), transparent);
-}
-
-.letter-card.is-unread {
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-}
-
-.letter-open {
   width: 100%;
-  min-width: 0;
-  padding: 16px 40px 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+}
+
+.letter-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--list-divider, color-mix(in srgb, var(--ink) 8%, transparent));
+}
+
+.letter-item {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 4px 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 0;
   background: transparent;
   text-align: left;
 }
 
-.letter-card-head {
-  width: 100%;
+.letter-item:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.letter-item:active {
+  transform: none;
+}
+
+.letter-item > .avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+
+.letter-item-main {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.letter-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.letter-item-top strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.letter-row.is-unread .letter-item-top strong {
+  color: var(--ink);
+  font-weight: 680;
+}
+
+.letter-item-top time {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.letter-item-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.letter-row.is-unread .letter-item-preview {
+  color: var(--ink-soft);
+}
+
+.letter-unread-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.letter-row .row-more-button {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  margin-right: 10px;
+  display: grid;
+  place-items: center;
+  padding: 0 0 6px;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--ink-soft) 82%, transparent);
+  background: transparent;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.letter-select-item {
+  width: 100%;
+  padding-right: 18px;
+  border-bottom: 1px solid var(--list-divider, color-mix(in srgb, var(--ink) 8%, transparent));
+}
+
+.letter-select-item .select-indicator {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink-faint);
+  border-radius: 50%;
+  color: var(--list-bg, var(--surface-solid));
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.letter-select-item.is-selected .select-indicator {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.letter-select-item.is-selected .letter-item-top strong {
+  color: var(--accent-deep);
+}
+
+.letter-list > .empty-state,
+.letter-list > .list-no-result {
+  margin: 26px 18px 0;
+}
+
+.letter-reader-view {
+  position: absolute;
+  inset: 0;
+  z-index: 52;
+  display: flex;
+  flex-direction: column;
+  background: var(--screen);
+}
+
+.letter-reader-header {
+  flex: none;
+  min-height: 60px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--surface);
+}
+
+.letter-reader-heading {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.letter-reader-heading h1 {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.letter-reader-heading p {
+  margin-top: 2px;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.letter-reader-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 16px 28px;
+}
+
+.letter-reader-paper {
+  padding: 20px 19px 22px;
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: 20px;
+  background: var(--surface-solid);
+}
+
+.letter-paper-author {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.letter-sender-mark {
-  flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  color: var(--accent-deep);
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
-  border-radius: 12px 12px 12px 4px;
-  background: var(--accent-soft);
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 15px;
+.letter-paper-author > .avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
 }
 
-.letter-sent .letter-sender-mark {
-  color: var(--blue);
-  border-color: color-mix(in srgb, var(--blue) 18%, transparent);
-  border-radius: 12px 12px 4px 12px;
-  background: var(--blue-soft);
-}
-
-.letter-address {
+.letter-paper-author-meta {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -2739,136 +2873,125 @@ html[data-bubble="miffy"] .message-bubble.image-only::after {
   gap: 3px;
 }
 
-.letter-address b {
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.letter-paper-author-meta strong {
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.letter-address small {
+.letter-paper-author-meta small {
   color: var(--ink-faint);
-  font-size: 9px;
-  line-height: 1.5;
+  font-size: 10.5px;
 }
 
-.letter-stamp {
-  flex: 0 0 auto;
-  width: 31px;
-  height: 36px;
-  display: grid;
-  place-items: center;
+.letter-paper-kind {
+  flex: none;
   color: var(--ink-faint);
-  border: 1px dashed currentColor;
-  font-size: 7px;
-  letter-spacing: 0.08em;
-  transform: rotate(6deg);
+  font-size: 10.5px;
 }
 
-.letter-unread {
-  flex: 0 0 auto;
-  padding: 3px 7px;
-  color: var(--accent-deep);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  font-size: 9px;
+.letter-paper-divider {
+  margin: 16px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.letter-preview {
-  display: -webkit-box;
-  overflow: hidden;
+.letter-reader-text {
+  margin: 18px 0 0;
   color: var(--ink);
   font-family: "Songti SC", "STSong", serif;
-  font-size: 13px;
-  line-height: 1.8;
+  font-size: 15.5px;
+  line-height: 1.95;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
-.letter-card-foot {
+.letter-reader-image {
+  display: block;
   width: 100%;
-  padding-top: 10px;
+  margin-top: 18px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.letter-reader-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: contain;
+}
+
+.letter-reader-bar {
+  flex: none;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--surface);
 }
 
-.letter-kind {
-  padding: 3px 7px;
-  color: var(--ink-soft);
+.letter-step-btn {
+  min-height: 38px;
+  padding: 0 13px;
   border-radius: 999px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.letter-step-btn:disabled {
+  opacity: 0.32;
+}
+
+.letter-reply-btn {
+  min-height: 38px;
+  padding: 0 22px;
+  border-radius: 999px;
+  color: var(--accent-deep);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  font-size: 12.5px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.letter-compose-preview {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  border-radius: 14px;
   background: var(--surface-soft);
-  font-size: 9px;
-  line-height: 1.5;
 }
 
-.letter-read-hint {
-  color: var(--ink-faint);
-  font-size: 9px;
+.letter-compose-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.letter-delete {
+.letter-compose-preview button {
   position: absolute;
-  top: 10px;
-  right: 8px;
-  width: 25px;
-  height: 25px;
-  color: var(--ink-faint);
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border-radius: 50%;
-  background: transparent;
-  font-size: 16px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.58);
+  font-size: 14px;
   line-height: 1;
 }
 
-.letter-delete:hover {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
-
-.letter-detail {
-  padding: 2px 0 10px;
-}
-
-.letter-paper {
-  padding: 20px 18px 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px 20px 20px 20px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-solid) 94%, var(--blue-soft)), var(--surface-solid));
-}
-
-.letter-paper-rule {
-  margin: 16px 0;
-  border-top: 1px dashed var(--line);
-}
-
-.letter-detail .letter-body {
-  min-height: 80px;
-  margin: 0;
-  font-family: "Songti SC", "STSong", serif;
-  font-size: 14px;
-  line-height: 2;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.letter-detail-image {
-  margin-top: 16px;
-}
-
-.letter-paper-foot {
-  margin-top: 18px;
-  padding-top: 10px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--ink-faint);
-  border-top: 1px solid var(--line);
-  font-size: 9px;
+body:has(.letters-page.is-managing) .toast {
+  bottom: calc(150px + env(safe-area-inset-bottom));
 }
 
 .system-message {
@@ -3717,7 +3840,6 @@ img.avatar {
 .card-owner-section,
 .card-item,
 .moment-card,
-.letter-card,
 .settings-card {
   box-shadow: none;
 }

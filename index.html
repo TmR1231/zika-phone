@@ -174,22 +174,36 @@
           <div id="momentList" class="social-list moments-feed"></div>
         </section>
 
-        <section class="view standard-view" id="view-letters" data-view="letters" aria-label="信箱">
-          <header class="view-header">
-            <div><p class="eyebrow">LETTERS</p><h1>信箱</h1></div>
-            <button class="small-button primary" id="newLetterBtn" type="button">写一封信</button>
-          </header>
-          <div class="mailbox-hero">
-            <span class="mailbox-hero-mark" aria-hidden="true"><span class="icon icon-mail"></span></span>
-            <div class="mailbox-hero-copy"><strong>慢慢来信</strong><p id="letterSummary">共 0 封 · 没有未读</p></div>
-            <span class="mailbox-postmark" aria-hidden="true">POST</span>
+        <section class="view standard-view list-page letters-page" id="view-letters" data-view="letters" aria-label="信箱">
+          <div class="list-sticky-top">
+            <header class="list-page-header">
+              <div><p class="eyebrow">LETTERS</p><h1>信箱</h1></div>
+              <button class="list-icon-button" id="newLetterBtn" type="button" aria-label="写一封信" title="写一封信"><span class="icon icon-plus-line" aria-hidden="true"></span></button>
+            </header>
+            <div class="list-toolbar">
+              <label class="list-search"><span class="icon icon-search-line" aria-hidden="true"></span><input id="letterSearch" type="search" placeholder="搜索信件内容或角色" aria-label="搜索信件" autocomplete="off"></label>
+              <button class="list-manage-button" id="letterManageBtn" type="button">管理</button>
+            </div>
+            <div class="letter-filter-bar">
+              <div class="letter-tabs" role="tablist" aria-label="按状态筛选信件">
+                <button class="is-active" type="button" role="tab" aria-selected="true" data-letter-tab="all">全部</button>
+                <button type="button" role="tab" aria-selected="false" data-letter-tab="unread">未读</button>
+                <button type="button" role="tab" aria-selected="false" data-letter-tab="received">收到</button>
+                <button type="button" role="tab" aria-selected="false" data-letter-tab="sent">寄出</button>
+              </div>
+              <select id="letterCharacterFilter" aria-label="按角色筛选信件"><option value="all">全部角色</option></select>
+            </div>
+            <div class="letter-caption-row">
+              <p class="letter-summary" id="letterSummary">共 0 封 · 没有未读</p>
+              <button class="letter-mark-all" id="letterMarkAllReadBtn" type="button" hidden>全部标为已读</button>
+            </div>
           </div>
-          <p class="data-note mailbox-note">主动来信已调低频率；写出的信有 35% 概率收到回信。</p>
-          <div class="filter-row letter-filters">
-            <select id="letterDirectionFilter" aria-label="按收发筛选信件"><option value="all">全部信件</option><option value="received">收到的</option><option value="sent">寄出的</option></select>
-            <select id="letterCharacterFilter" aria-label="按角色筛选信件"><option value="all">全部角色</option></select>
+          <div id="letterList" class="letter-list"></div>
+          <div class="selection-dock" id="letterSelectionDock" hidden>
+            <button class="dock-select-all" id="selectAllLettersBtn" type="button">全选</button>
+            <span class="dock-count" id="letterSelectedCount">已选 0 项</span>
+            <div class="dock-actions"><button class="dock-action" id="batchReadLettersBtn" type="button" disabled>标为已读</button><button class="dock-action is-danger" id="batchDeleteLettersBtn" type="button" disabled>移入回收站</button></div>
           </div>
-          <div id="letterList" class="social-list letter-list"></div>
         </section>
 
         <section class="view standard-view" id="view-ledger" data-view="ledger" aria-label="账本">
@@ -380,6 +394,25 @@
             </button>
             <p class="composer-hint" id="composerHint"></p>
           </form>
+        </section>
+
+        <section class="letter-reader-view" id="letterReaderView" aria-label="阅读信件" hidden>
+          <header class="letter-reader-header">
+            <button class="round-button back-button" id="closeLetterReaderBtn" type="button" aria-label="返回">‹</button>
+            <div class="letter-reader-heading">
+              <h1 id="letterReaderTitle">信件</h1>
+              <p id="letterReaderSubtitle"></p>
+            </div>
+            <button class="round-button more-button" id="letterReaderMenuBtn" type="button" aria-label="信件操作">•••</button>
+          </header>
+          <div class="letter-reader-scroll" id="letterReaderScroll">
+            <div class="letter-reader-body" id="letterReaderBody"></div>
+          </div>
+          <footer class="letter-reader-bar">
+            <button class="letter-step-btn" id="letterPrevBtn" type="button">‹ 上一封</button>
+            <button class="letter-reply-btn" id="letterReplyBtn" type="button">写回信</button>
+            <button class="letter-step-btn" id="letterNextBtn" type="button">下一封 ›</button>
+          </footer>
         </section>
 
         <section class="call-view" id="callView" aria-label="模拟通话" hidden>

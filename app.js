@@ -28,8 +28,23 @@
     momentList: $("momentList"),
     letterList: $("letterList"),
     letterSummary: $("letterSummary"),
-    letterDirectionFilter: $("letterDirectionFilter"),
+    letterSearch: $("letterSearch"),
+    letterManageBtn: $("letterManageBtn"),
     letterCharacterFilter: $("letterCharacterFilter"),
+    letterMarkAllReadBtn: $("letterMarkAllReadBtn"),
+    letterSelectionDock: $("letterSelectionDock"),
+    letterSelectedCount: $("letterSelectedCount"),
+    selectAllLettersBtn: $("selectAllLettersBtn"),
+    batchReadLettersBtn: $("batchReadLettersBtn"),
+    batchDeleteLettersBtn: $("batchDeleteLettersBtn"),
+    letterReaderView: $("letterReaderView"),
+    letterReaderTitle: $("letterReaderTitle"),
+    letterReaderSubtitle: $("letterReaderSubtitle"),
+    letterReaderScroll: $("letterReaderScroll"),
+    letterReaderBody: $("letterReaderBody"),
+    letterPrevBtn: $("letterPrevBtn"),
+    letterNextBtn: $("letterNextBtn"),
+    letterReplyBtn: $("letterReplyBtn"),
     gringottsBalance: $("gringottsBalance"),
     gringottsOverview: $("gringottsOverview"),
     ledgerAccountList: $("ledgerAccountList"),
@@ -136,6 +151,11 @@
   let characterQuery = "";
   let conversationManageMode = false;
   const selectedConversationIds = new Set();
+  let letterQuery = "";
+  let letterFilterTab = "all";
+  let letterManageMode = false;
+  const selectedLetterIds = new Set();
+  let letterReaderId = null;
   let wallpaperRequest = 0;
   let fontRequest = 0;
   let appliedFontAssetId = "";
@@ -1285,27 +1305,146 @@
     return state.letters.filter(letter => !letter.deletedAt).sort((a, b) => b.createdAt - a.createdAt);
   }
 
+  function letterKindLabel(letter) {
+    return letter.kind === "reply" ? "回信" : letter.kind === "proactive" ? "主动来信" : letter.direction === "sent" ? "寄出的信" : "来信";
+  }
+
+  function filteredLetters() {
+    const query = letterQuery.trim().toLowerCase();
+    const characterId = els.letterCharacterFilter.value || "all";
+    return activeLetters().filter(letter => {
+      if (letterFilterTab === "unread" && letter.read) return false;
+      if ((letterFilterTab === "received" || letterFilterTab === "sent") && letter.direction !== letterFilterTab) return false;
+      if (characterId !== "all" && letter.characterId !== characterId) return false;
+      if (query && !socialName(letter.characterId).toLowerCase().includes(query) && !(letter.text || "").toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }
+
   function letterMarkup(letter) {
     const name = socialName(letter.characterId);
-    const initial = [...String(name).trim()][0] || "信";
-    const direction = letter.direction === "sent" ? `寄给 ${name}` : `${name} 寄来`;
-    const kind = letter.kind === "reply" ? "回信" : letter.kind === "proactive" ? "主动来信" : letter.direction === "sent" ? "寄出的信" : "来信";
-    return `<article class="letter-card ${letter.read ? "" : "is-unread"} letter-${letter.direction === "sent" ? "sent" : "received"}"><button class="letter-open" type="button" data-view-letter="${esc(letter.id)}"><span class="letter-card-head"><span class="letter-sender-mark" aria-hidden="true">${esc(initial)}</span><span class="letter-address"><b>${esc(direction)}</b><small>${esc(formatFullTime(letter.createdAt))}</small></span>${letter.read ? '<span class="letter-stamp" aria-hidden="true">POST</span>' : '<span class="letter-unread">新信</span>'}</span><span class="letter-preview">${esc(letter.text.slice(0, 140) || "一封带图片的信")}</span><span class="letter-card-foot"><span class="letter-kind">${kind}${letter.assetId ? " · 含图片" : ""}</span><span class="letter-read-hint">展开 ›</span></span></button><button class="letter-delete" type="button" data-delete-letter="${esc(letter.id)}" aria-label="删除这封信" title="删除这封信">×</button></article>`;
+    const person = socialPerson(letter.characterId);
+    const isSent = letter.direction === "sent";
+    const title = isSent ? `寄给 ${name}` : name;
+    const preview = (letter.text || "").replace(/\s*\n+\s*/g, " ").trim() || "一封带图片的信";
+    const meta = [letter.kind === "reply" ? "回信" : "", letter.assetId ? "附图" : "", formatMomentTime(letter.createdAt)].filter(Boolean).join(" · ");
+    if (letterManageMode) {
+      const selected = selectedLetterIds.has(letter.id);
+      return `<button class="letter-item letter-select-item ${selected ? "is-selected" : ""}" type="button" data-select-letter="${esc(letter.id)}" aria-pressed="${selected}"><span class="select-indicator" aria-hidden="true">${selected ? "✓" : ""}</span>${avatarMarkup(person)}<span class="letter-item-main"><span class="letter-item-top"><strong>${esc(title)}</strong><time>${esc(meta)}</time></span><span class="letter-item-preview">${esc(preview)}</span></span>${letter.read ? "" : '<span class="letter-unread-dot" aria-label="未读"></span>'}</button>`;
+    }
+    return `<div class="letter-row ${letter.read ? "" : "is-unread"}"><button class="letter-item" type="button" data-view-letter="${esc(letter.id)}">${avatarMarkup(person)}<span class="letter-item-main"><span class="letter-item-top"><strong>${esc(title)}</strong><time>${esc(meta)}</time></span><span class="letter-item-preview">${esc(preview)}</span></span>${letter.read ? "" : '<span class="letter-unread-dot" aria-label="未读"></span>'}</button><button class="row-more-button" type="button" data-letter-actions="${esc(letter.id)}" aria-label="这封信的更多操作" title="更多操作">⋯</button></div>`;
   }
 
   function renderLetters() {
+    const scrollView = $("view-letters");
+    const previousScroll = scrollView.scrollTop;
+    const hadContent = els.letterList.childElementCount > 0;
     const before = els.letterCharacterFilter.value || "all";
     els.letterCharacterFilter.innerHTML = '<option value="all">全部角色</option>' + activeCharacters().map(character => `<option value="${esc(character.id)}">${esc(character.name)}</option>`).join("");
     els.letterCharacterFilter.value = [...els.letterCharacterFilter.options].some(option => option.value === before) ? before : "all";
-    const direction = els.letterDirectionFilter.value;
-    const characterId = els.letterCharacterFilter.value;
     const allLetters = activeLetters();
     const unread = allLetters.filter(letter => !letter.read).length;
+    const letters = filteredLetters();
+    const activeIds = new Set(allLetters.map(letter => letter.id));
+    for (const id of [...selectedLetterIds]) if (!activeIds.has(id)) selectedLetterIds.delete(id);
+
     els.letterSummary.textContent = `共 ${allLetters.length} 封 · ${unread ? `${unread} 封未读` : "没有未读"}`;
-    const letters = allLetters.filter(letter => (direction === "all" || letter.direction === direction) && (characterId === "all" || letter.characterId === characterId));
+    els.letterMarkAllReadBtn.hidden = unread === 0;
+    els.letterManageBtn.disabled = !allLetters.length;
+    els.letterManageBtn.textContent = letterManageMode ? "完成" : "管理";
+    els.letterManageBtn.classList.toggle("is-active", letterManageMode);
+    scrollView.classList.toggle("is-managing", letterManageMode);
+    els.letterSelectionDock.hidden = !letterManageMode;
+    document.querySelectorAll("[data-letter-tab]").forEach(button => {
+      const active = button.dataset.letterTab === letterFilterTab;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (letterManageMode) {
+      const count = selectedLetterIds.size;
+      els.letterSelectedCount.textContent = `已选 ${count} 项`;
+      els.batchReadLettersBtn.disabled = !count;
+      els.batchDeleteLettersBtn.disabled = !count;
+      els.selectAllLettersBtn.textContent = letters.length && letters.every(item => selectedLetterIds.has(item.id)) ? "全不选" : "全选";
+    }
+
     els.letterList.innerHTML = letters.length
       ? letters.map(letterMarkup).join("")
-      : emptyState("mail", "这个信箱还空着", activeCharacters().length ? "写一封信寄出去，回信会按概率和延迟来到这里。" : "先新建一个角色，才有可以寄信的人。", activeCharacters().length ? "new-letter" : "new-character", activeCharacters().length ? "写一封信" : "新建角色");
+      : letterQuery.trim() || letterFilterTab !== "all" || (els.letterCharacterFilter.value || "all") !== "all"
+        ? '<div class="list-no-result">没有找到符合条件的信件</div>'
+        : emptyState("mail", "这个信箱还空着", activeCharacters().length ? "写一封信寄出去，回信会按概率和延迟来到这里。" : "先新建一个角色，才有可以寄信的人。", activeCharacters().length ? "new-letter" : "new-character", activeCharacters().length ? "写一封信" : "新建角色");
+    hydrateImages(els.letterList);
+    if (hadContent) scrollView.scrollTop = previousScroll;
+  }
+
+  function exitLetterManageMode() {
+    letterManageMode = false;
+    selectedLetterIds.clear();
+    renderLetters();
+  }
+
+  function toggleLetterSelection(id) {
+    if (selectedLetterIds.has(id)) selectedLetterIds.delete(id);
+    else selectedLetterIds.add(id);
+    renderLetters();
+  }
+
+  async function markLettersRead(ids) {
+    const targets = state.letters.filter(item => ids.includes(item.id) && !item.deletedAt && !item.read);
+    if (!targets.length) return;
+    for (const letter of targets) letter.read = true;
+    await persist();
+    renderAll();
+  }
+
+  async function deleteLettersToTrash(ids) {
+    const uniqueIds = [...new Set(ids)].filter(id => state.letters.some(item => item.id === id && !item.deletedAt));
+    if (!uniqueIds.length) return false;
+    const approved = uniqueIds.length === 1
+      ? await confirmAction("删除这封信？", "它会先进入回收站，不会直接消失，之后可以恢复。", "移到回收站")
+      : await confirmAction("把选中的信移到回收站？", `共 ${uniqueIds.length} 封信会从信箱收起，之后可在回收站恢复。`, "移到回收站");
+    if (!approved) return false;
+    const idSet = new Set(uniqueIds);
+    for (const letter of state.letters) {
+      if (idSet.has(letter.id)) {
+        moveToTrash("letter", letter, letter.text.slice(0, 60) || "一封图片信");
+        selectedLetterIds.delete(letter.id);
+      }
+    }
+    if (letterReaderId && idSet.has(letterReaderId)) closeLetterReader();
+    await persist();
+    renderAll();
+    toast(uniqueIds.length === 1 ? "信件已放进回收站" : `已将 ${uniqueIds.length} 封信放进回收站`);
+    return true;
+  }
+
+  function openLetterActions(id) {
+    const letter = state.letters.find(item => item.id === id && !item.deletedAt);
+    if (!letter) return;
+    const name = socialName(letter.characterId);
+    const person = socialPerson(letter.characterId);
+    openSheet("信件操作", `
+      <div class="sheet-conversation-summary">${avatarMarkup(person, "small")}<div><strong>${esc(letter.direction === "sent" ? `寄给 ${name}` : name)}</strong><p>${esc(letterKindLabel(letter))} · ${esc(formatFullTime(letter.createdAt))}</p></div></div>
+      <div class="form-stack conversation-action-stack">
+        <button class="setting-button" id="replyLetterFromSheetBtn" type="button">${letter.direction === "sent" ? "再写一封给 ta" : "写回信"}</button>
+        <button class="setting-button" id="toggleReadLetterBtn" type="button">${letter.read ? "标为未读" : "标为已读"}</button>
+        <button class="danger-button" id="deleteLetterFromSheetBtn" type="button">移到回收站<small>不会直接消失，之后可在回收站恢复</small></button>
+      </div>`);
+    hydrateImages(els.sheetBody);
+    $("replyLetterFromSheetBtn").addEventListener("click", async () => {
+      await closeSheet();
+      openLetterComposer(letter.characterId);
+    });
+    $("toggleReadLetterBtn").addEventListener("click", async () => {
+      letter.read = !letter.read;
+      await persist();
+      await closeSheet();
+      renderAll();
+    });
+    $("deleteLetterFromSheetBtn").addEventListener("click", async () => {
+      await closeSheet();
+      await deleteLettersToTrash([letter.id]);
+    });
   }
 
   function addLetter(direction, characterId, content) {
@@ -1325,29 +1464,37 @@
     return letter;
   }
 
-  function openLetterComposer() {
+  function openLetterComposer(preferredCharacterId = "") {
     const characters = activeCharacters();
     if (!characters.length) {
       toast("先新建一个角色，才有可以寄信的人");
       return;
     }
+    const selectedId = characters.some(character => character.id === preferredCharacterId) ? preferredCharacterId : characters[0].id;
     openSheet("写一封信", `
       <form class="form-stack" id="letterForm">
-        <label class="field"><span>寄给谁</span><select id="letterCharacter">${characters.map(character => `<option value="${esc(character.id)}">${esc(character.name)}</option>`).join("")}</select></label>
+        <label class="field"><span>寄给谁</span><select id="letterCharacter">${characters.map(character => `<option value="${esc(character.id)}" ${character.id === selectedId ? "selected" : ""}>${esc(character.name)}</option>`).join("")}</select></label>
         <label class="field"><span>信里的话</span><textarea id="letterText" maxlength="8000" placeholder="慢慢写，信会替你送到。"></textarea></label>
         <input type="hidden" id="letterAssetId">
-        <div class="inline-buttons"><button class="small-button" id="letterImageBtn" type="button">附一张图片</button><button class="text-button muted" id="letterImageRemoveBtn" type="button">移除</button></div>
-        <p class="data-note" id="letterImageNote">寄出后有${LETTER_REPLY_CHANCE}%概率收到回信，回信会在1～480分钟内到来。</p>
+        <div class="letter-compose-preview" id="letterComposePreview" hidden><img id="letterComposePreviewImg" alt="信件附图预览"><button id="letterImageRemoveBtn" type="button" aria-label="移除图片">×</button></div>
+        <div class="inline-buttons"><button class="small-button" id="letterImageBtn" type="button">附一张图片</button></div>
+        <p class="data-note">寄出后有${LETTER_REPLY_CHANCE}%概率收到回信，回信会在1～480分钟内到来。</p>
         <div class="form-actions"><button class="small-button" id="cancelLetterBtn" type="button">取消</button><button class="small-button primary" type="submit">寄出</button></div>
       </form>`);
+    const previewBox = $("letterComposePreview");
+    const previewImg = $("letterComposePreviewImg");
     $("letterImageBtn").addEventListener("click", () => chooseSocialImage(id => {
       $("letterAssetId").value = id;
-      $("letterImageNote").textContent = "已经附上一张图片";
       modalTempAssets.add(id);
+      previewBox.hidden = false;
+      getAssetURL(id).then(url => {
+        if (url && $("letterAssetId").value === id) previewImg.src = url;
+      });
     }, "letter"));
     $("letterImageRemoveBtn").addEventListener("click", () => {
       $("letterAssetId").value = "";
-      $("letterImageNote").textContent = `寄出后有${LETTER_REPLY_CHANCE}%概率收到回信，回信会在1～480分钟内到来。`;
+      previewImg.removeAttribute("src");
+      previewBox.hidden = true;
     });
     $("cancelLetterBtn").addEventListener("click", closeSheet);
     $("letterForm").addEventListener("submit", async event => {
@@ -1369,33 +1516,64 @@
     });
   }
 
+  function letterReaderQueue() {
+    const filtered = filteredLetters();
+    return filtered.some(item => item.id === letterReaderId) ? filtered : activeLetters();
+  }
+
   async function openLetterById(id) {
     const letter = state.letters.find(item => item.id === id && !item.deletedAt);
     if (!letter) return;
+    letterReaderId = id;
     if (!letter.read) {
       letter.read = true;
       await persist();
     }
+    els.letterReaderView.hidden = false;
+    els.mainNav.hidden = true;
     renderAll();
-    const name = socialName(letter.characterId);
-    const initial = [...String(name).trim()][0] || "信";
-    const direction = letter.direction === "sent" ? `寄给 ${name}` : `${name} 寄来`;
-    const kind = letter.kind === "reply" ? "回信" : letter.kind === "proactive" ? "主动来信" : letter.direction === "sent" ? "寄出的信" : "来信";
-    openSheet(letter.kind === "reply" ? "一封回信" : letter.direction === "sent" ? "寄出的信" : "收到的信", `
-      <div class="letter-detail"><article class="letter-paper"><header class="letter-card-head"><span class="letter-sender-mark" aria-hidden="true">${esc(initial)}</span><span class="letter-address"><b>${esc(direction)}</b><small>${esc(formatFullTime(letter.createdAt))}</small></span><span class="letter-stamp" aria-hidden="true">POST</span></header><div class="letter-paper-rule"></div><p class="letter-body">${esc(letter.text)}</p>${letter.assetId ? `<button class="social-image letter-detail-image" type="button" data-view-image="${esc(letter.assetId)}"><img data-image-asset="${esc(letter.assetId)}" alt="信件图片"></button>` : ""}<footer class="letter-paper-foot"><span>${kind}</span><span>慢慢读，不急着回</span></footer></article></div>`);
-    hydrateImages(els.sheetBody);
+    els.letterReaderScroll.scrollTop = 0;
   }
 
-  async function deleteLetter(id) {
-    const letter = state.letters.find(item => item.id === id && !item.deletedAt);
-    if (!letter) return;
-    const approved = await confirmAction("删除这封信？", "它会先进入回收站，不会直接消失。", "移到回收站");
-    if (!approved) return;
-    moveToTrash("letter", letter, letter.text.slice(0, 60) || "一封图片信");
-    await persist();
-    await closeSheet();
-    renderAll();
-    toast("信件已放进回收站");
+  function closeLetterReader() {
+    if (els.letterReaderView.hidden) return;
+    letterReaderId = null;
+    els.letterReaderView.hidden = true;
+    els.mainNav.hidden = !els.conversationView.hidden;
+    renderLetters();
+    renderNotificationDots();
+  }
+
+  function renderLetterReader() {
+    const letter = state.letters.find(item => item.id === letterReaderId && !item.deletedAt);
+    if (!letter) {
+      closeLetterReader();
+      return;
+    }
+    const queue = letterReaderQueue();
+    const index = queue.findIndex(item => item.id === letter.id);
+    const name = socialName(letter.characterId);
+    const direction = letter.direction === "sent" ? `寄给 ${name}` : `${name} 寄来`;
+    els.letterReaderTitle.textContent = letter.direction === "sent" ? `寄给 ${name}` : `${name}的来信`;
+    els.letterReaderSubtitle.textContent = queue.length > 1 && index >= 0 ? `${index + 1} / ${queue.length}` : letterKindLabel(letter);
+    els.letterPrevBtn.disabled = index <= 0;
+    els.letterNextBtn.disabled = index < 0 || index >= queue.length - 1;
+    els.letterReplyBtn.textContent = letter.direction === "sent" ? "再写一封" : "写回信";
+    els.letterReaderBody.innerHTML = `
+      <article class="letter-reader-paper">
+        <header class="letter-paper-author">${avatarMarkup(socialPerson(letter.characterId))}<span class="letter-paper-author-meta"><strong>${esc(direction)}</strong><small>${esc(formatFullTime(letter.createdAt))}</small></span><span class="letter-paper-kind">${esc(letterKindLabel(letter))}</span></header>
+        <div class="letter-paper-divider"></div>
+        ${letter.text ? `<p class="letter-reader-text">${esc(letter.text)}</p>` : ""}
+        ${letter.assetId ? `<button class="social-image letter-reader-image" type="button" data-view-image="${esc(letter.assetId)}"><img data-image-asset="${esc(letter.assetId)}" alt="信件图片"></button>` : ""}
+      </article>`;
+    hydrateImages(els.letterReaderBody);
+  }
+
+  function stepLetterReader(delta) {
+    const queue = letterReaderQueue();
+    const index = queue.findIndex(item => item.id === letterReaderId);
+    const next = queue[index + delta];
+    if (next) openLetterById(next.id);
   }
 
   function composeSocialText(characterId, min, max, joinWithSpace = false) {
@@ -1451,12 +1629,30 @@
     return true;
   }
 
+  function composeLetterText(characterId) {
+    const pool = cardsForCharacter(characterId).map(card => String(card.text || "").trim()).filter(Boolean);
+    if (!pool.length) return "";
+    const count = Math.min(pool.length, 4 + Math.floor(Math.random() * 6));
+    const bag = pool.slice();
+    const picked = [];
+    for (let index = 0; index < count; index++) {
+      picked.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
+    }
+    const paragraphCount = Math.min(3, Math.max(1, Math.ceil(picked.length / 3)));
+    const perParagraph = Math.ceil(picked.length / paragraphCount);
+    const paragraphs = [];
+    for (let start = 0; start < picked.length; start += perParagraph) {
+      paragraphs.push(ZikaUtils.joinCardTexts(picked.slice(start, start + perParagraph)));
+    }
+    return paragraphs.join("\n\n");
+  }
+
   function deliverCharacterLetter(characterId, kind, replyTo = "") {
-    let text = composeSocialText(characterId, 20, 50, true);
+    let text = composeLetterText(characterId);
     if (!text) return false;
     if (kind === "reply" && Math.random() < 0.5) {
       const responses = ["那就好", "嗯，我知道", "慢慢来，不着急", "记下了", "有你这句话就够了"];
-      text = `${responses[Math.floor(Math.random() * responses.length)]}\n${text}`;
+      text = `${responses[Math.floor(Math.random() * responses.length)]}\n\n${text}`;
     }
     const letter = addLetter("received", characterId, { text, kind, replyTo });
     addSocialSystemMessage(characterId, "letter", letter.id, `${socialName(characterId)} ${kind === "reply" ? "回了你一封信" : "给你寄来了一封信"} · 点开看`);
@@ -2007,6 +2203,7 @@
     renderLedger();
     renderMine();
     if (activeConversationId && !els.conversationView.hidden) renderConversation();
+    if (letterReaderId && !els.letterReaderView.hidden) renderLetterReader();
     renderNotificationDots();
   }
 
@@ -3360,6 +3557,8 @@
       selectedConversationIds.clear();
     }
     if (!els.conversationView.hidden) closeConversation();
+    closeLetterReader();
+    if (letterManageMode && view !== "letters") exitLetterManageMode();
     currentView = view;
     if (view === "moments") clearMomentUnread();
     document.querySelectorAll(".view[data-view]").forEach(section => {
@@ -5081,9 +5280,20 @@
         openLetterById(openLetterButton.dataset.openLetter);
         return;
       }
-      const deleteLetterButton = target.closest("[data-delete-letter]");
-      if (deleteLetterButton) {
-        await deleteLetter(deleteLetterButton.dataset.deleteLetter);
+      const selectLetterButton = target.closest("[data-select-letter]");
+      if (selectLetterButton) {
+        toggleLetterSelection(selectLetterButton.dataset.selectLetter);
+        return;
+      }
+      const letterActionsButton = target.closest("[data-letter-actions]");
+      if (letterActionsButton) {
+        openLetterActions(letterActionsButton.dataset.letterActions);
+        return;
+      }
+      const letterTabButton = target.closest("[data-letter-tab]");
+      if (letterTabButton) {
+        letterFilterTab = letterTabButton.dataset.letterTab;
+        renderLetters();
         return;
       }
       const viewLetterButton = target.closest("[data-view-letter]");
@@ -5189,8 +5399,49 @@
       ledgerSelectedMonth = els.ledgerMonthFilter.value || localDayKey().slice(0, 7);
       renderLedger();
     });
-    els.letterDirectionFilter.addEventListener("change", renderLetters);
     els.letterCharacterFilter.addEventListener("change", renderLetters);
+    els.letterSearch.addEventListener("input", event => {
+      letterQuery = event.target.value;
+      renderLetters();
+    });
+    els.letterManageBtn.addEventListener("click", () => {
+      if (letterManageMode) exitLetterManageMode();
+      else {
+        letterManageMode = true;
+        renderLetters();
+      }
+    });
+    els.selectAllLettersBtn.addEventListener("click", () => {
+      const visible = filteredLetters();
+      const allSelected = visible.length > 0 && visible.every(item => selectedLetterIds.has(item.id));
+      for (const item of visible) {
+        if (allSelected) selectedLetterIds.delete(item.id);
+        else selectedLetterIds.add(item.id);
+      }
+      renderLetters();
+    });
+    els.batchReadLettersBtn.addEventListener("click", async () => {
+      await markLettersRead([...selectedLetterIds]);
+      exitLetterManageMode();
+    });
+    els.batchDeleteLettersBtn.addEventListener("click", async () => {
+      const ok = await deleteLettersToTrash([...selectedLetterIds]);
+      if (ok) exitLetterManageMode();
+    });
+    els.letterMarkAllReadBtn.addEventListener("click", async () => {
+      await markLettersRead(activeLetters().map(letter => letter.id));
+      toast("全部信件已标为已读");
+    });
+    $("closeLetterReaderBtn").addEventListener("click", closeLetterReader);
+    $("letterReaderMenuBtn").addEventListener("click", () => {
+      if (letterReaderId) openLetterActions(letterReaderId);
+    });
+    els.letterPrevBtn.addEventListener("click", () => stepLetterReader(-1));
+    els.letterNextBtn.addEventListener("click", () => stepLetterReader(1));
+    els.letterReplyBtn.addEventListener("click", () => {
+      const letter = state.letters.find(item => item.id === letterReaderId && !item.deletedAt);
+      if (letter) openLetterComposer(letter.characterId);
+    });
     $("newCardBtn").addEventListener("click", () => openCardForm());
     $("batchCardsBtn").addEventListener("click", () => openBatchCards());
     $("cardToolsBtn").addEventListener("click", openCardTools);
@@ -5511,15 +5762,27 @@
       if (event.target === els.imageViewer) closeImageViewer();
     });
     document.addEventListener("keydown", event => {
+      if (!els.letterReaderView.hidden && els.modalLayer.hidden && els.confirmLayer.hidden && els.imageViewer.hidden) {
+        if (event.key === "ArrowLeft" && !els.letterPrevBtn.disabled) {
+          stepLetterReader(-1);
+          return;
+        }
+        if (event.key === "ArrowRight" && !els.letterNextBtn.disabled) {
+          stepLetterReader(1);
+          return;
+        }
+      }
       if (event.key !== "Escape") return;
       if (!els.confirmLayer.hidden) settleConfirm(false);
       else if (!els.callView.hidden) endActiveCallByUser();
       else if (!els.imageViewer.hidden) closeImageViewer();
       else if (!els.modalLayer.hidden) closeSheet();
+      else if (!els.letterReaderView.hidden) closeLetterReader();
       else if (openMomentMenuId) {
         openMomentMenuId = null;
         syncMomentMenuDOM();
       } else if (conversationManageMode && currentView === "chats") exitConversationManageMode();
+      else if (letterManageMode && currentView === "letters") exitLetterManageMode();
       else if (!els.conversationView.hidden) closeConversation();
     });
     document.addEventListener("visibilitychange", updateClock);
