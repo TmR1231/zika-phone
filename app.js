@@ -630,8 +630,14 @@
     document.documentElement.dataset.bubble = bubble;
     const customCss = String(state.settings.customBubbleCss || "");
     $("customBubbleStyle").textContent = bubble === "custom" ? customCss : "";
-    $("customBubbleEditor").hidden = bubble !== "custom";
-    if ($("customBubbleCss").value !== customCss) $("customBubbleCss").value = customCss;
+    const customEditor = $("customBubbleEditor");
+    if (customEditor) customEditor.hidden = bubble !== "custom";
+    const customInput = $("customBubbleCss");
+    if (customInput && customInput.value !== customCss) customInput.value = customCss;
+    const themeLabels = { light: "浅色", dark: "深色", eden: "蛇院", cream: "奶油" };
+    const bubbleLabels = { default: "默认", miffy: "米菲兔", custom: "自定义" };
+    if ($("mineThemeValueLabel")) $("mineThemeValueLabel").textContent = themeLabels[theme];
+    if ($("mineBubbleValueLabel")) $("mineBubbleValueLabel").textContent = bubbleLabels[bubble];
     document.querySelector('meta[name="theme-color"]').content = theme === "eden" ? "#07110c" : theme === "dark" ? "#111111" : theme === "cream" ? "#f8f6f1" : "#f4f4f2";
     if ($("moodBadgesToggle")) $("moodBadgesToggle").checked = state.settings.moodBadges !== false;
     if ($("emojiRainToggle")) $("emojiRainToggle").checked = state.settings.emojiRain !== false;
@@ -651,7 +657,9 @@
   }
 
   function updateFontLabel(failed = false) {
-    $("currentFontName").textContent = state.settings.fontAssetId
+    const label = $("currentFontName");
+    if (!label) return;
+    label.textContent = state.settings.fontAssetId
       ? `${state.settings.fontName || "已上传字体"}${failed ? "（读取失败）" : ""}`
       : "系统默认字体";
   }
@@ -1802,8 +1810,12 @@
   }
 
   async function updateStorageInfo() {
+    const usageLine = $("storageUsage");
+    const persistButton = $("storagePersistBtn");
+    const mineLabel = $("mineStorageLabel");
     if (!navigator.storage) {
-      els.storageUsage.textContent = "这个浏览器没有提供存储估算";
+      if (usageLine) usageLine.textContent = "这个浏览器没有提供存储估算";
+      if (mineLabel) mineLabel.textContent = "本地存储";
       return;
     }
     try {
@@ -1813,11 +1825,15 @@
       ]);
       const usage = Number(estimate.usage || 0) / 1024 / 1024;
       const quota = Number(estimate.quota || 0) / 1024 / 1024 / 1024;
-      els.storageUsage.textContent = quota ? `本地约占用 ${usage.toFixed(2)}MB · 浏览器可用额度约 ${quota.toFixed(1)}GB` : `本地约占用 ${usage.toFixed(2)}MB`;
-      els.storagePersistBtn.textContent = persisted ? "浏览器已允许持久保留" : "请求浏览器持久保留本地数据";
-      els.storagePersistBtn.disabled = Boolean(persisted);
+      if (usageLine) usageLine.textContent = quota ? `本地约占用 ${usage.toFixed(2)}MB · 浏览器可用额度约 ${quota.toFixed(1)}GB` : `本地约占用 ${usage.toFixed(2)}MB`;
+      if (mineLabel) mineLabel.textContent = `${usage.toFixed(2)}MB`;
+      if (persistButton) {
+        persistButton.textContent = persisted ? "浏览器已允许持久保留" : "请求浏览器持久保留本地数据";
+        persistButton.disabled = Boolean(persisted);
+      }
     } catch {
-      els.storageUsage.textContent = "暂时无法估算本地占用";
+      if (usageLine) usageLine.textContent = "暂时无法估算本地占用";
+      if (mineLabel) mineLabel.textContent = "本地存储";
     }
   }
 
@@ -2135,20 +2151,165 @@
     toast(account ? `「${account.name}」的流水已清空，余额保持不变` : "记账流水已清空，余额保持不变，可以从头记账了", 3200);
   }
 
-  function renderMine() {
-    const me = { name: state.settings.meName || "我", avatarId: state.settings.meAvatarId, color: "#c695ad" };
-    els.profileName.textContent = me.name;
-    els.profileAvatar.innerHTML = avatarMarkup(me, "large");
-    hydrateImages(els.profileAvatar);
+  function dataStatsMarkup() {
     const counts = [
       [activeCharacters().length, "角色"],
       [activeConversations().length, "会话"],
       [activeCards().length, "字卡"],
       [state.messages.filter(item => !item.deletedAt).length, "消息"]
     ];
-    els.dataStats.innerHTML = counts.map(([value, label]) => `<div class="data-stat"><strong>${value}</strong><span>${label}</span></div>`).join("");
+    return counts.map(([value, label]) => `<div class="data-stat"><strong>${value}</strong><span>${label}</span></div>`).join("");
+  }
+
+  function renderMine() {
+    const me = { name: state.settings.meName || "我", avatarId: state.settings.meAvatarId, color: "#c695ad" };
+    els.profileName.textContent = me.name;
+    els.profileAvatar.innerHTML = avatarMarkup(me, "large");
+    hydrateImages(els.profileAvatar);
+    if ($("mineProfileMeta")) $("mineProfileMeta").textContent = `${activeCharacters().length} 名角色 · ${activeConversations().length} 个会话 · ${activeCards().length} 张字卡`;
+    if ($("mineInteractionValueLabel")) $("mineInteractionValueLabel").textContent = state.settings.dreamLearn === false ? "学语已关" : `学语 ${state.settings.dreamLearnChance ?? 15}%`;
+    const statsEl = $("dataStats");
+    if (statsEl) statsEl.innerHTML = dataStatsMarkup();
     applyTheme();
     applyCustomFont();
+    updateStorageInfo();
+  }
+
+  function openAppearanceSheet() {
+    openSheet("主题与外观", `
+      <div class="form-stack">
+        <div class="field"><span>主题</span><div class="segmented" role="group" aria-label="主题">
+          <button type="button" data-theme-value="light">浅色</button>
+          <button type="button" data-theme-value="dark">深色</button>
+          <button type="button" data-theme-value="eden">蛇院</button>
+          <button type="button" data-theme-value="cream">奶油</button>
+        </div></div>
+        <div class="mine-sheet-box">
+          <div class="setting-row"><span class="setting-grow" id="currentFontName">系统默认字体</span><span class="setting-actions"><button class="text-button" id="changeFontBtn" type="button">上传字体</button><button class="text-button muted" id="resetFontBtn" type="button">恢复默认</button></span></div>
+          <div class="setting-row"><span>桌面壁纸</span><span class="setting-actions"><button class="text-button" id="changeWallpaperBtn" type="button">更换</button><button class="text-button muted" id="resetWallpaperBtn" type="button">恢复默认</button></span></div>
+        </div>
+        <p class="fine-print">桌面壁纸也可以在桌面点「壁纸」图标直接更换。</p>
+      </div>`);
+    applyTheme();
+    updateFontLabel();
+    $("changeFontBtn").addEventListener("click", () => {
+      els.fontInput.value = "";
+      els.fontInput.click();
+    });
+    $("resetFontBtn").addEventListener("click", async () => {
+      const previousId = state.settings.fontAssetId;
+      if (!previousId) {
+        toast("现在就是系统默认字体");
+        return;
+      }
+      state.settings.fontAssetId = "";
+      state.settings.fontName = "";
+      await persist();
+      await applyCustomFont();
+      const url = assetUrls.get(previousId);
+      if (url) URL.revokeObjectURL(url);
+      assetUrls.delete(previousId);
+      await ZikaDB.deleteAsset(previousId);
+      toast("已经恢复系统默认字体");
+    });
+    $("changeWallpaperBtn").addEventListener("click", () => {
+      els.wallpaperInput.value = "";
+      els.wallpaperInput.click();
+    });
+    $("resetWallpaperBtn").addEventListener("click", async () => {
+      if (!state.settings.wallpaperId) {
+        toast("现在就是默认壁纸");
+        return;
+      }
+      state.settings.wallpaperId = "";
+      await persist();
+      applyWallpaper();
+      toast("已经恢复默认壁纸");
+    });
+  }
+
+  function openBubbleSheet() {
+    openSheet("聊天气泡", `
+      <div class="form-stack">
+        <div class="segmented" role="group" aria-label="聊天气泡">
+          <button type="button" data-bubble-value="default">默认</button>
+          <button type="button" data-bubble-value="miffy">米菲兔</button>
+          <button type="button" data-bubble-value="custom">自定义 CSS</button>
+        </div>
+        <div class="custom-bubble-editor" id="customBubbleEditor" hidden>
+          <label class="field"><span>我的气泡 CSS</span><textarea id="customBubbleCss" maxlength="20000" spellcheck="false" placeholder="html[data-bubble=&quot;custom&quot;] .message-row:not(.mine) .message-bubble {&#10;  color: #333;&#10;  background: #f4dfe7;&#10;  border-radius: 18px 4px 18px 18px;&#10;}"></textarea><small>对方气泡用 <code>.message-row:not(.mine) .message-bubble</code>，自己的用 <code>.message-row.mine .message-bubble</code>。建议像示例一样带上 <code>html[data-bubble="custom"]</code> 前缀，确保覆盖内置样式。</small></label>
+          <div class="form-actions"><button class="small-button primary" id="saveCustomBubbleCssBtn" type="button">保存并应用 CSS</button></div>
+        </div>
+      </div>`);
+    applyTheme();
+    $("customBubbleCss").addEventListener("input", event => {
+      state.settings.customBubbleCss = event.target.value;
+      if (state.settings.bubbleStyle === "custom") $("customBubbleStyle").textContent = state.settings.customBubbleCss;
+    });
+    $("saveCustomBubbleCssBtn").addEventListener("click", async () => {
+      state.settings.bubbleStyle = "custom";
+      state.settings.customBubbleCss = $("customBubbleCss").value;
+      await persist();
+      applyTheme();
+      toast("气泡 CSS 已保存，去消息里看看效果吧");
+    });
+  }
+
+  function openInteractionSheet() {
+    openSheet("字卡与互动", `
+      <div class="form-stack">
+        <div class="mine-sheet-box">
+          <label class="setting-row"><span>字卡心情小标记</span><input class="setting-switch" id="moodBadgesToggle" type="checkbox"></label>
+          <label class="setting-row"><span>梦角学语</span><input class="setting-switch" id="dreamLearnToggle" type="checkbox"></label>
+          <div class="setting-row"><span>学语触发概率</span><span class="mine-chance-unit"><input class="chance-input" id="dreamLearnChanceInput" type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="学语触发概率百分比">%</span></div>
+          <label class="setting-row"><span>关键词表情雨</span><input class="setting-switch" id="emojiRainToggle" type="checkbox"></label>
+          <div class="setting-row"><span>表情雨规则</span><button class="text-button" id="editEmojiRainBtn" type="button">自定义规则 ›</button></div>
+        </div>
+        <p class="fine-print">梦角学语开启后，ta会把你说过的话捡进「学语」字卡。</p>
+      </div>`);
+    applyTheme();
+    const syncChanceState = () => {
+      $("dreamLearnChanceInput").disabled = !state.settings.dreamLearn;
+    };
+    syncChanceState();
+    $("moodBadgesToggle").addEventListener("change", async event => {
+      state.settings.moodBadges = event.target.checked;
+      await persist();
+      renderMessages();
+    });
+    $("emojiRainToggle").addEventListener("change", async event => {
+      state.settings.emojiRain = event.target.checked;
+      await persist();
+      toast(state.settings.emojiRain ? "关键词表情雨已开启" : "关键词表情雨已关闭");
+    });
+    $("editEmojiRainBtn").addEventListener("click", openEmojiRainEditor);
+    $("dreamLearnToggle").addEventListener("change", async event => {
+      state.settings.dreamLearn = event.target.checked;
+      await persist();
+      syncChanceState();
+      renderMine();
+      toast(state.settings.dreamLearn ? "梦角学语已开启，ta会把你说过的话捡进「学语」字卡" : "梦角学语已关闭");
+    });
+    $("dreamLearnChanceInput").addEventListener("change", async event => {
+      const raw = Number(event.target.value);
+      const chance = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 15;
+      event.target.value = chance;
+      state.settings.dreamLearnChance = chance;
+      await persist();
+      renderMine();
+      toast(chance > 0 ? `学语触发概率已设为 ${chance}%` : "概率为 0%，ta暂时不会学新话了");
+    });
+  }
+
+  function openStorageSheet() {
+    openSheet("存储详情", `
+      <div class="form-stack">
+        <div class="data-stats" id="dataStats">${dataStatsMarkup()}</div>
+        <p class="storage-line" id="storageUsage">正在估算本地占用…</p>
+        <button class="persist-button" id="storagePersistBtn" type="button">请求浏览器持久保留本地数据</button>
+        <p class="fine-print">持久保留由浏览器决定，不等于备份。自动快照只能救操作失误，完整备份文件才能陪你换设备。</p>
+      </div>`);
+    $("storagePersistBtn").addEventListener("click", requestPersistentStorage);
     updateStorageInfo();
   }
 
@@ -5470,93 +5631,30 @@
       els.importInput.click();
     });
     $("clearAllBtn").addEventListener("click", clearAll);
-    els.storagePersistBtn.addEventListener("click", requestPersistentStorage);
+    $("appearanceSettingsBtn").addEventListener("click", openAppearanceSheet);
+    $("bubbleSettingsBtn").addEventListener("click", openBubbleSheet);
+    $("interactionSettingsBtn").addEventListener("click", openInteractionSheet);
+    $("storageSettingsBtn").addEventListener("click", openStorageSheet);
     $("homeWallpaperBtn").addEventListener("click", () => {
       els.wallpaperInput.value = "";
       els.wallpaperInput.click();
     });
-    $("changeFontBtn").addEventListener("click", () => {
-      els.fontInput.value = "";
-      els.fontInput.click();
-    });
-    $("resetFontBtn").addEventListener("click", async () => {
-      const previousId = state.settings.fontAssetId;
-      if (!previousId) {
-        toast("现在就是系统默认字体");
-        return;
-      }
-      state.settings.fontAssetId = "";
-      state.settings.fontName = "";
-      await persist();
-      await applyCustomFont();
-      const url = assetUrls.get(previousId);
-      if (url) URL.revokeObjectURL(url);
-      assetUrls.delete(previousId);
-      await ZikaDB.deleteAsset(previousId);
-      toast("已经恢复系统默认字体");
-    });
-    $("changeWallpaperBtn").addEventListener("click", () => {
-      els.wallpaperInput.value = "";
-      els.wallpaperInput.click();
-    });
-    $("resetWallpaperBtn").addEventListener("click", async () => {
-      if (!state.settings.wallpaperId) {
-        toast("现在就是默认壁纸");
-        return;
-      }
-      state.settings.wallpaperId = "";
-      await persist();
-      applyWallpaper();
-      toast("已经恢复默认壁纸");
-    });
-    document.querySelectorAll("[data-theme-value]").forEach(button => {
-      button.addEventListener("click", async () => {
-        state.settings.theme = button.dataset.themeValue;
+    document.addEventListener("click", async event => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const themeButton = target.closest("[data-theme-value]");
+      if (themeButton) {
+        state.settings.theme = themeButton.dataset.themeValue;
         await persist();
         applyTheme();
-      });
-    });
-    document.querySelectorAll("[data-bubble-value]").forEach(button => {
-      button.addEventListener("click", async () => {
-        state.settings.bubbleStyle = button.dataset.bubbleValue;
+        return;
+      }
+      const bubbleButton = target.closest("[data-bubble-value]");
+      if (bubbleButton) {
+        state.settings.bubbleStyle = bubbleButton.dataset.bubbleValue;
         await persist();
         applyTheme();
-      });
-    });
-    $("customBubbleCss").addEventListener("input", event => {
-      state.settings.customBubbleCss = event.target.value;
-      if (state.settings.bubbleStyle === "custom") $("customBubbleStyle").textContent = state.settings.customBubbleCss;
-    });
-    $("saveCustomBubbleCssBtn").addEventListener("click", async () => {
-      state.settings.bubbleStyle = "custom";
-      state.settings.customBubbleCss = $("customBubbleCss").value;
-      await persist();
-      applyTheme();
-      toast("气泡 CSS 已保存，去消息里看看效果吧");
-    });
-    $("moodBadgesToggle").addEventListener("change", async event => {
-      state.settings.moodBadges = event.target.checked;
-      await persist();
-      renderMessages();
-    });
-    $("emojiRainToggle").addEventListener("change", async event => {
-      state.settings.emojiRain = event.target.checked;
-      await persist();
-      toast(state.settings.emojiRain ? "关键词表情雨已开启" : "关键词表情雨已关闭");
-    });
-    $("editEmojiRainBtn").addEventListener("click", openEmojiRainEditor);
-    $("dreamLearnToggle").addEventListener("change", async event => {
-      state.settings.dreamLearn = event.target.checked;
-      await persist();
-      toast(state.settings.dreamLearn ? "梦角学语已开启，ta会把你说过的话捡进「学语」字卡" : "梦角学语已关闭");
-    });
-    $("dreamLearnChanceInput").addEventListener("change", async event => {
-      const raw = Number(event.target.value);
-      const chance = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 15;
-      event.target.value = chance;
-      state.settings.dreamLearnChance = chance;
-      await persist();
-      toast(chance > 0 ? `学语触发概率已设为 ${chance}%` : "概率为 0%，ta暂时不会学新话了");
+      }
     });
 
     document.addEventListener("change", async event => {

@@ -241,122 +241,85 @@
           </section>
         </section>
 
-        <section class="view standard-view" id="view-mine" data-view="mine" aria-label="我的和数据">
-          <header class="view-header">
-            <div>
-              <p class="eyebrow">MY SPACE</p>
-              <h1>我的</h1>
-            </div>
-          </header>
+        <section class="view standard-view list-page mine-page" id="view-mine" data-view="mine" aria-label="我的和数据">
+          <div class="list-sticky-top">
+            <header class="list-page-header">
+              <div><p class="eyebrow">MY SPACE</p><h1>我的</h1></div>
+            </header>
+          </div>
 
-          <button class="profile-card" id="editProfileBtn" type="button">
-            <span id="profileAvatar"></span>
-            <span class="profile-copy">
+          <button class="mine-profile-row" id="editProfileBtn" type="button">
+            <span class="mine-profile-avatar" id="profileAvatar"></span>
+            <span class="mine-profile-copy">
               <strong id="profileName">我</strong>
-              <small>名字和头像都可以换</small>
+              <small id="mineProfileMeta">名字和头像都可以换</small>
             </span>
-            <span class="profile-edit">编辑</span>
+            <span class="mine-row-chevron" aria-hidden="true">›</span>
           </button>
 
-          <section class="settings-section" aria-labelledby="appearanceTitle">
-            <h2 id="appearanceTitle">外观</h2>
-            <div class="settings-card">
-              <div class="setting-row theme-row">
-                <span>主题</span>
-                <div class="segmented" role="group" aria-label="主题">
-                  <button type="button" data-theme-value="light">浅色</button>
-                  <button type="button" data-theme-value="dark">深色</button>
-                  <button type="button" data-theme-value="eden">蛇院</button>
-                  <button type="button" data-theme-value="cream">奶油</button>
-                </div>
-              </div>
-              <div class="setting-row theme-row">
+          <section class="mine-group" aria-label="外观">
+            <h2 class="mine-group-title">外观</h2>
+            <div class="mine-group-list">
+              <button class="mine-row" id="appearanceSettingsBtn" type="button">
+                <span>主题与外观</span>
+                <span class="mine-row-side"><small id="mineThemeValueLabel">浅色</small><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="bubbleSettingsBtn" type="button">
                 <span>聊天气泡</span>
-                <div class="segmented" role="group" aria-label="聊天气泡">
-                  <button type="button" data-bubble-value="default">默认</button>
-                  <button type="button" data-bubble-value="miffy">米菲兔</button>
-                  <button type="button" data-bubble-value="custom">自定义 CSS</button>
-                </div>
-              </div>
-              <div class="custom-bubble-editor" id="customBubbleEditor" hidden>
-                <label class="field"><span>我的气泡 CSS</span><textarea id="customBubbleCss" maxlength="20000" spellcheck="false" placeholder="html[data-bubble=&quot;custom&quot;] .message-row:not(.mine) .message-bubble {&#10;  color: #333;&#10;  background: #f4dfe7;&#10;  border-radius: 18px 4px 18px 18px;&#10;}"></textarea><small>对方气泡用 <code>.message-row:not(.mine) .message-bubble</code>，自己的用 <code>.message-row.mine .message-bubble</code>。建议像示例一样带上 <code>html[data-bubble="custom"]</code> 前缀，确保覆盖内置样式。</small></label>
-                <div class="form-actions"><button class="small-button primary" id="saveCustomBubbleCssBtn" type="button">保存并应用 CSS</button></div>
-              </div>
-              <div class="setting-row">
-                <span id="currentFontName">系统默认字体</span>
-                <span class="setting-actions">
-                  <button class="text-button" id="changeFontBtn" type="button">上传字体</button>
-                  <button class="text-button muted" id="resetFontBtn" type="button">恢复默认</button>
-                </span>
-              </div>
-              <div class="setting-row">
-                <span>桌面壁纸</span>
-                <span class="setting-actions">
-                  <button class="text-button" id="changeWallpaperBtn" type="button">更换</button>
-                  <button class="text-button muted" id="resetWallpaperBtn" type="button">恢复默认</button>
-                </span>
-              </div>
-              <label class="setting-row">
-                <span>字卡心情小标记</span>
-                <input class="setting-switch" id="moodBadgesToggle" type="checkbox">
-              </label>
-              <label class="setting-row">
-                <span>关键词表情雨</span>
-                <input class="setting-switch" id="emojiRainToggle" type="checkbox">
-              </label>
-              <div class="setting-row">
-                <span>表情雨规则</span>
-                <span class="setting-actions"><button class="text-button" id="editEmojiRainBtn" type="button">自定义规则</button></span>
-              </div>
-              <label class="setting-row">
-                <span>梦角学语</span>
-                <input class="setting-switch" id="dreamLearnToggle" type="checkbox">
-              </label>
-              <div class="setting-row">
-                <span>学语触发概率</span>
-                <span class="setting-actions"><input class="chance-input" id="dreamLearnChanceInput" type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="学语触发概率百分比">%</span>
-              </div>
-            </div>
-          </section>
-
-          <section class="settings-section" aria-labelledby="soundTitle">
-            <h2 id="soundTitle">声音与通话</h2>
-            <div class="settings-card feature-settings">
-              <button class="feature-setting-row" id="soundSettingsBtn" type="button">
-                <span class="feature-setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5l4.5 4z"/><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.8 7a7.5 7.5 0 0 1 0 10"/></svg></span>
-                <span class="feature-setting-copy"><strong>消息与来电音效</strong><small>私聊、群聊、铃声与音量</small></span>
-                <span class="feature-setting-arrow" aria-hidden="true">›</span>
-              </button>
-              <button class="feature-setting-row" id="callStatsBtn" type="button">
-                <span class="feature-setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h3l1.5 4-2 1.5a15 15 0 0 0 6 6L17 12l4 1.5v3c0 2-1.5 4-4 4C9 20 4 15 3.5 7 3.5 4.5 5 3 7 3Z"/><path d="M15 4v4M19 4v4M14 6h7"/></svg></span>
-                <span class="feature-setting-copy"><strong>通话统计</strong><small>总计、接通与分角色时长</small></span>
-                <span class="feature-setting-arrow" aria-hidden="true">›</span>
+                <span class="mine-row-side"><small id="mineBubbleValueLabel">默认</small><span class="mine-row-chevron" aria-hidden="true">›</span></span>
               </button>
             </div>
           </section>
 
-          <section class="settings-section" aria-labelledby="backupTitle">
-            <h2 id="backupTitle">数据与备份</h2>
-            <div class="settings-card data-card">
-              <p class="data-note">数据只存在当前浏览器。清理浏览器数据、换设备或换浏览器前，请先导出完整备份。</p>
-              <div class="data-stats" id="dataStats"></div>
-              <div class="storage-line" id="storageUsage">正在估算本地占用…</div>
-              <div class="button-grid">
-                <button class="setting-button accent" id="exportBtn" type="button"><span class="icon icon-reports" aria-hidden="true"></span>导出完整备份</button>
-                <button class="setting-button" id="importBtn" type="button"><span class="icon icon-mail" aria-hidden="true"></span>导入备份</button>
-                <button class="setting-button" id="snapshotsBtn" type="button"><span class="icon icon-clock" aria-hidden="true"></span>本地快照</button>
-                <button class="setting-button" id="trashBtn" type="button"><span class="icon icon-book" aria-hidden="true"></span>回收站</button>
-              </div>
-              <button class="persist-button" id="storagePersistBtn" type="button">请求浏览器持久保留本地数据</button>
-              <p class="fine-print">持久保留由浏览器决定，不等于备份。自动快照只能救操作失误，完整备份文件才能陪你换设备。</p>
+          <section class="mine-group" aria-label="互动与声音">
+            <h2 class="mine-group-title">互动与声音</h2>
+            <div class="mine-group-list">
+              <button class="mine-row" id="interactionSettingsBtn" type="button">
+                <span>字卡与互动</span>
+                <span class="mine-row-side"><small id="mineInteractionValueLabel">学语 15%</small><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="soundSettingsBtn" type="button">
+                <span>消息与来电音效</span>
+                <span class="mine-row-side"><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="callStatsBtn" type="button">
+                <span>通话统计</span>
+                <span class="mine-row-side"><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
             </div>
           </section>
 
-          <section class="settings-section danger-section" aria-labelledby="dangerTitle">
-            <h2 id="dangerTitle">重新开始</h2>
-            <button class="danger-button" id="clearAllBtn" type="button">清空当前小手机</button>
-            <p>清空前会自动留一份本地快照，仍需你手动导出才能带离这个浏览器。</p>
+          <section class="mine-group" aria-label="数据与备份">
+            <h2 class="mine-group-title">数据与备份</h2>
+            <div class="mine-group-list">
+              <button class="mine-row" id="exportBtn" type="button">
+                <span>导出完整备份</span>
+                <span class="mine-row-side"><small>换设备推荐</small><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="importBtn" type="button">
+                <span>导入备份</span>
+                <span class="mine-row-side"><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="snapshotsBtn" type="button">
+                <span>本地快照</span>
+                <span class="mine-row-side"><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="trashBtn" type="button">
+                <span>回收站</span>
+                <span class="mine-row-side"><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+              <button class="mine-row" id="storageSettingsBtn" type="button">
+                <span>存储详情</span>
+                <span class="mine-row-side"><small id="mineStorageLabel">估算中…</small><span class="mine-row-chevron" aria-hidden="true">›</span></span>
+              </button>
+            </div>
+            <p class="mine-group-footnote">数据只存在当前浏览器。清理浏览器数据或换设备前，请先导出完整备份。</p>
           </section>
+
+          <div class="mine-danger-zone">
+            <button class="mine-clear-button" id="clearAllBtn" type="button">清空当前小手机</button>
+            <p>清空前会自动留一份本地快照，仍需你手动导出备份才能带离这个浏览器。</p>
+          </div>
         </section>
 
         <section class="conversation-view" id="conversationView" aria-label="聊天" hidden>

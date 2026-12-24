@@ -6586,3 +6586,207 @@ html[data-theme="cream"] .list-page {
 body:has(.chats-page.is-managing) .toast {
   bottom: calc(150px + env(safe-area-inset-bottom));
 }
+
+
+.mine-page {
+  --mine-divider: color-mix(in srgb, var(--ink) 7%, transparent);
+  padding-bottom: 36px;
+}
+
+.mine-profile-row {
+  width: 100%;
+  padding: 6px 20px 18px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 0;
+  border-bottom: 1px solid var(--mine-divider);
+  background: transparent;
+  text-align: left;
+}
+
+.mine-profile-row:hover {
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+
+.mine-profile-avatar .avatar,
+.mine-profile-avatar .avatar.large {
+  width: 54px;
+  height: 54px;
+  font-size: 21px;
+}
+
+.mine-profile-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mine-profile-copy strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mine-profile-copy small {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mine-group {
+  margin-top: 4px;
+}
+
+.mine-group + .mine-group {
+  margin-top: 14px;
+}
+
+.mine-group-title {
+  margin: 0;
+  padding: 14px 20px 7px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  font-weight: 520;
+  letter-spacing: 0.02em;
+}
+
+.mine-group-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mine-row {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--mine-divider);
+  color: var(--ink);
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 450;
+  text-align: left;
+}
+
+.mine-row:hover,
+.mine-row:focus-visible {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.mine-row:active {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  transform: none;
+}
+
+.mine-row:disabled {
+  opacity: 0.55;
+}
+
+.mine-row-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mine-row-side small {
+  max-width: 130px;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mine-row-chevron {
+  color: var(--ink-faint);
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.mine-group-footnote {
+  margin: 9px 20px 0;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.mine-danger-zone {
+  margin-top: 28px;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.mine-clear-button {
+  width: 100%;
+  padding: 12px 0;
+  border-radius: 12px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: 13px;
+  font-weight: 580;
+}
+
+.mine-danger-zone p {
+  margin: 9px 0 0;
+  color: var(--ink-faint);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.mine-sheet-box {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  border-radius: 16px;
+  background: var(--surface-solid);
+}
+
+.mine-sheet-box .setting-row {
+  min-height: 50px;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+
+.mine-sheet-box .custom-bubble-editor {
+  padding: 13px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.mine-chance-row {
+  gap: 6px;
+}
+
+.mine-chance-row .mine-chance-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.setting-grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-bubble-editor .form-actions {
+  margin-top: 12px;
+}
