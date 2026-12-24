@@ -118,52 +118,40 @@
           <div id="characterList" class="character-list"></div>
         </section>
 
-        <section class="view standard-view" id="view-cards" data-view="cards" aria-label="字卡仓库">
-          <header class="view-header cards-header">
-            <div>
-              <p class="eyebrow">CARD LIBRARY</p>
-              <h1 id="cardLibraryTitle">字卡仓库</h1>
+        <section class="view standard-view list-page cards-page" id="view-cards" data-view="cards" aria-label="字卡仓库">
+          <div class="list-sticky-top">
+            <header class="list-page-header">
+              <div><p class="eyebrow">CARD LIBRARY</p><h1 id="cardLibraryTitle">字卡</h1></div>
+              <div class="cards-header-actions">
+                <button class="list-manage-button" id="cardToolsBtn" type="button">管理</button>
+                <button class="list-icon-button" id="newCardBtn" type="button" aria-label="新建字卡" title="新建字卡"><span class="icon icon-plus-line" aria-hidden="true"></span></button>
+              </div>
+            </header>
+            <div class="list-toolbar">
+              <label class="list-search"><span class="icon icon-search-line" aria-hidden="true"></span><input id="cardSearch" type="search" placeholder="搜索字卡内容或分组" aria-label="搜索卡片内容" autocomplete="off"></label>
             </div>
-            <div class="header-actions">
-              <button class="small-button" id="cardToolsBtn" type="button">移动／导出</button>
-              <button class="small-button" id="batchCardsBtn" type="button">批量导入</button>
-              <button class="small-button primary" id="newCardBtn" type="button">新建字卡</button>
+            <div class="library-kind-bar" role="tablist" aria-label="字卡仓库类型">
+              <button class="is-active" id="cardLibraryTab" type="button" role="tab" aria-selected="true" data-library-kind="card">字卡</button>
+              <button id="dictionaryLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="dictionary">词典</button>
+              <button id="emojiLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="emoji">emoji</button>
+              <button id="kaomojiLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="kaomoji">颜文字</button>
+              <button id="stickerLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="sticker">表情包</button>
+              <button id="imageLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="image">图片</button>
+              <button id="knowledgeLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="knowledge">知识库</button>
             </div>
-          </header>
-          <div class="segmented library-tabs" role="tablist" aria-label="字卡仓库类型">
-            <button class="is-active" id="cardLibraryTab" type="button" role="tab" aria-selected="true" data-library-kind="card">字卡</button>
-            <button id="dictionaryLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="dictionary">词典</button>
-            <button id="emojiLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="emoji">emoji</button>
-            <button id="kaomojiLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="kaomoji">颜文字</button>
-            <button id="stickerLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="sticker">表情包</button>
-            <button id="imageLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="image">图片</button>
-            <button id="knowledgeLibraryTab" type="button" role="tab" aria-selected="false" data-library-kind="knowledge">知识库</button>
-          </div>
-          <div class="filter-panel">
-            <label class="search-box">
-              <span class="sr-only">搜索字卡</span>
-              <input id="cardSearch" type="search" placeholder="搜索字卡内容或分组" autocomplete="off">
-            </label>
-            <div class="filter-row">
-              <select id="cardOwnerFilter" aria-label="按角色筛选字卡">
-                <option value="all">全部字卡</option>
-                <option value="shared">公用字卡</option>
-              </select>
-              <select id="cardGroupFilter" aria-label="按分组筛选字卡">
-                <option value="all">全部分组</option>
-              </select>
+            <div class="library-filter-row" id="libraryFilterRow">
+              <select id="cardOwnerFilter" aria-label="按归属筛选字卡"><option value="all">全部字卡</option><option value="shared">公用字卡</option></select>
+              <select id="cardGroupFilter" aria-label="按分组筛选字卡"><option value="all">全部分组</option></select>
+            </div>
+            <div class="library-caption-row">
+              <p class="library-caption" id="cardCount"></p>
+              <div class="library-view-actions">
+                <button class="library-quiet-btn" id="cardDensityBtn" type="button">紧凑</button>
+                <button class="library-quiet-btn" id="collapseAllCardsBtn" type="button">全部折叠</button>
+              </div>
             </div>
           </div>
-          <button class="preset-entry" id="presetLibraryBtn" type="button">情绪／意图、角色状态与已读预设</button>
-          <p class="data-note library-description" id="libraryDescription">词典每条回复独立判定，可不重复地拼进同一句话或逐卡连发。</p>
-          <div class="library-summary">
-            <p class="list-caption" id="cardCount"></p>
-            <div class="library-view-actions">
-              <button class="text-button muted" id="cardDensityBtn" type="button">紧凑</button>
-              <button class="text-button muted" id="collapseAllCardsBtn" type="button">全部折叠</button>
-            </div>
-          </div>
-          <div id="cardList" class="list-stack"></div>
+          <div id="cardList" class="lib-list"></div>
         </section>
 
         <section class="view standard-view moments-view" id="view-moments" data-view="moments" aria-label="朋友圈">

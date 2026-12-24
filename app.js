@@ -968,11 +968,14 @@
   function cardLibraryItem(card, compact = false) {
     const enabled = isCardEnabled(card);
     const kind = card.kind || "card";
-    const content = isImageLibrary(kind)
-      ? `<button class="library-image-button" type="button" data-view-image="${esc(card.assetId)}" aria-label="放大${kind === "sticker" ? "表情包" : "图片"}"><img class="library-image" data-image-asset="${esc(card.assetId)}" alt="${esc(card.text || libraryNoun())}"></button><p class="card-media-name">${esc(card.text || "未命名")}</p>`
-      : `<p class="card-text ${kind === "emoji" ? "emoji-card-text" : kind === "kaomoji" ? "kaomoji-card-text" : ""}" ${compact ? `data-expand-card-text="${esc(card.id)}" title="点一下展开或收起全文"` : ""}>${esc(card.text)}</p>${kind === "card" && card.translation ? `<p class="card-translation">${esc(formatCardTranslation(card))}</p>` : ""}`;
-    const shared = !compact && card.characterId === null ? '<span class="soft-tag shared">公用</span>' : "";
-    return `<article class="card-item ${isImageLibrary(kind) ? "media-card-item" : ""} ${enabled ? "" : "is-disabled"}">${content}<div class="card-meta"><div class="card-tags">${shared}${enabled ? "" : '<span class="soft-tag disabled-tag">已禁用</span>'}</div><div class="card-actions"><button type="button" data-toggle-card-enabled="${esc(card.id)}">${enabled ? compact ? "停用" : "禁用" : "启用"}</button><button type="button" data-edit-card="${esc(card.id)}">编辑</button><button type="button" data-delete-card="${esc(card.id)}">删除</button></div></div></article>`;
+    if (kind === "emoji" || kind === "kaomoji") {
+      return `<button type="button" class="lib-chip ${kind === "emoji" ? "is-emoji" : "is-kaomoji"} ${enabled ? "" : "is-disabled"}" data-card-menu="${esc(card.id)}" aria-label="管理${esc(card.text)}" title="${enabled ? "" : "已停用 · "}点按管理这张">${esc(card.text)}</button>`;
+    }
+    if (isImageLibrary(kind)) {
+      return `<article class="lib-media-item ${enabled ? "" : "is-disabled"}"><div class="lib-media-frame"><button class="library-image-button" type="button" data-view-image="${esc(card.assetId)}" aria-label="放大${kind === "sticker" ? "表情包" : "图片"}"><img class="library-image" data-image-asset="${esc(card.assetId)}" alt="${esc(card.text || libraryNoun())}"></button></div><div class="lib-media-foot"><span>${esc(card.text || "未命名")}</span><button type="button" data-card-menu="${esc(card.id)}" aria-label="这张图片的更多操作">⋯</button></div></article>`;
+    }
+    const translation = kind === "card" && card.translation ? `<p class="lib-card-translation">${esc(formatCardTranslation(card))}</p>` : "";
+    return `<article class="lib-card ${enabled ? "" : "is-disabled"}"><div class="lib-card-main"><p class="lib-card-text ${kind === "kaomoji" ? "kaomoji-card-text" : ""}" ${compact ? `data-expand-card-text="${esc(card.id)}" title="点一下展开或收起全文"` : ""}>${esc(card.text)}</p><button class="lib-card-more" type="button" data-card-menu="${esc(card.id)}" aria-label="这张卡的更多操作">⋯</button></div>${translation}${enabled ? "" : '<div class="lib-card-footnote">已停用，不会被抽取</div>'}</article>`;
   }
 
   function filteredCards() {
@@ -990,32 +993,12 @@
 
   function knowledgeLibraryItem(card) {
     const enabled = isCardEnabled(card);
-    return `<article class="card-item knowledge-card ${enabled ? "" : "is-disabled"}"><h3>${esc(card.title)}</h3>${card.source ? `<p class="knowledge-card-source">出自：${esc(card.source)}</p>` : ""}<p class="knowledge-card-content">${esc(card.text)}</p><div class="card-meta"><div class="card-tags">${enabled ? '<span class="soft-tag shared">复习资料</span>' : '<span class="soft-tag disabled-tag">已禁用</span>'}</div><div class="card-actions"><button type="button" data-toggle-card-enabled="${esc(card.id)}">${enabled ? "停用" : "启用"}</button><button type="button" data-edit-card="${esc(card.id)}">编辑</button><button type="button" data-delete-card="${esc(card.id)}">删除</button></div></div></article>`;
+    return `<article class="lib-knowledge-card ${enabled ? "" : "is-disabled"}"><div class="lib-knowledge-head"><h3>${esc(card.title)}</h3><button class="lib-more-btn" type="button" data-card-menu="${esc(card.id)}" aria-label="这张知识卡的更多操作">⋯</button></div>${card.source ? `<p class="knowledge-card-source">出自：${esc(card.source)}</p>` : ""}<p class="knowledge-card-content">${esc(card.text)}</p>${enabled ? "" : '<div class="lib-card-footnote">已停用，不会推送</div>'}</article>`;
   }
 
-  function renderCards() {
-    renderCardFilters();
-    const noun = libraryNoun();
-    const dictionary = libraryKind === "dictionary";
-    const knowledge = libraryKind === "knowledge";
-    const imageLibrary = isImageLibrary();
-    const compact = !knowledge && state.settings.libraryCompact !== false;
-    $("cardToolsBtn").hidden = knowledge;
-    $("batchCardsBtn").hidden = knowledge;
-    $("cardDensityBtn").hidden = knowledge;
-    $("collapseAllCardsBtn").hidden = knowledge;
-    els.cardOwnerFilter.closest(".filter-row").hidden = knowledge;
-    els.cardList.classList.toggle("is-compact", compact);
-    $("cardDensityBtn").textContent = compact ? "紧凑" : "完整";
-    $("cardDensityBtn").title = compact ? "当前是紧凑列表，点一下切换完整卡片" : "当前是完整卡片，点一下切换紧凑列表";
-    document.querySelectorAll("[data-library-kind]").forEach(button => {
-      const active = button.dataset.libraryKind === libraryKind;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-selected", String(active));
-    });
-    const titles = { card: "字卡仓库", dictionary: "词典仓库", emoji: "emoji 仓库", kaomoji: "颜文字仓库", sticker: "表情包仓库", image: "图片仓库", knowledge: "知识库" };
+  function libraryDescriptionText(kind = libraryKind) {
     const descriptions = {
-      card: "字卡按归属与分组整理；点分组旁的「＋ 批量」，就能一行一句直接添加。",
+      card: "字卡按归属与分组整理；点分组尾的 ⋯ 可以启停整组、批量添加或重命名分组。",
       dictionary: "词典遵循多字卡总闸，可混入符合条件的短字卡；每条回复独立判定，可拼进同一句话或逐卡连发，emoji、颜文字与媒体不会混入。",
       emoji: "emoji 会按每个会话的概率跟在文字或图片配文后面，不参与词典拼接。",
       kaomoji: "颜文字会按每个会话的独立概率跟在普通字卡或图片配文后面，不参与词典拼接。",
@@ -1023,20 +1006,96 @@
       image: "图片先于表情包判定，可以单独发送或带配文；原图随完整 JSON 备份一起导出。",
       knowledge: "保存标题、选填出处和正文；角色主动私聊时只发标题小卡片，点开后看完整内容。普通回复和群聊不会抽取。"
     };
-    $("cardLibraryTitle").textContent = titles[libraryKind];
-    $("newCardBtn").textContent = imageLibrary ? `添加${noun}` : `新建${noun}`;
-    $("batchCardsBtn").textContent = imageLibrary ? "批量添加" : "批量导入";
-    els.cardSearch.placeholder = knowledge ? "搜索知识标题、出处或正文" : `搜索${noun}内容或分组`;
-    $("presetLibraryBtn").textContent = knowledge ? "复习提示语与其他预设" : "情绪／意图、角色状态与已读预设";
-    $("libraryDescription").textContent = descriptions[libraryKind] + (knowledge ? "" : compact ? " 紧凑模式每组先显示 6 张，点正文可看全文。" : " 完整模式会展开所有卡片内容。");
+    return descriptions[kind] || descriptions.card;
+  }
+
+  function kindListClass(imageLibrary) {
+    if (imageLibrary) return "is-media";
+    if (libraryKind === "emoji" || libraryKind === "kaomoji") return "is-chips";
+    return "";
+  }
+
+  function openGroupActions(encodedKey) {
+    const [owner, group] = JSON.parse(encodedKey);
+    const ownerName = owner === "shared" ? `公用${libraryNoun()}` : `${characterById(owner)?.name || "未知角色"}专属`;
+    const allGroupCards = activeLibraryCards().filter(card => cardOwnerKey(card) === owner && (card.group || "默认") === group);
+    const enabledCount = allGroupCards.filter(isCardEnabled).length;
+    const allEnabled = allGroupCards.length > 0 && enabledCount === allGroupCards.length;
+    openSheet("分组操作", `
+      <p class="import-summary"><strong>${esc(ownerName)} · ${esc(group)}</strong><br>共 ${allGroupCards.length} 张 · 已启用 ${enabledCount} 张</p>
+      <div class="menu-action-stack">
+        <button class="setting-button" id="menuGroupToggleBtn" type="button">${allEnabled ? "停用整组" : "全部启用"}<small>${allEnabled ? "整组暂时退出抽取，卡片内容保留" : `当前 ${enabledCount}/${allGroupCards.length} 张启用中，点一下全部启用`}</small></button>
+        <button class="setting-button" type="button" data-batch-group="${esc(encodedKey)}">往这一组批量添加<small>一行一句，直接写进「${esc(group)}」</small></button>
+        <button class="setting-button" type="button" data-rename-group="${esc(encodedKey)}">重命名分组<small>如果新名字已经存在，两组会合并</small></button>
+      </div>`);
+    $("menuGroupToggleBtn").addEventListener("click", async () => {
+      await closeSheet();
+      await changeCardsEnabled(allGroupCards, !allEnabled);
+    });
+  }
+
+  function openCardItemMenu(id) {
+    const card = state.cards.find(item => item.id === id && !item.deletedAt);
+    if (!card) return;
+    const enabled = isCardEnabled(card);
+    const ownerLabel = card.characterId === null ? "公用" : `${characterById(card.characterId)?.name || "未知角色"}专属`;
+    const title = card.kind === "knowledge" ? (card.title || "知识字卡") : (card.text || "一张图片").slice(0, 80);
+    openSheet("字卡操作", `
+      <p class="import-summary"><strong>${esc(ownerLabel)} · ${esc(card.group || "默认")}${enabled ? "" : " · 已停用"}</strong><br>${esc(title)}</p>
+      <div class="menu-action-stack">
+        ${card.assetId ? '<button class="setting-button" id="menuViewCardImageBtn" type="button">查看大图</button>' : ""}
+        <button class="setting-button" id="menuEditCardBtn" type="button">编辑这张卡</button>
+        <button class="setting-button" id="menuToggleCardBtn" type="button">${enabled ? "停用这张卡" : "启用这张卡"}<small>${enabled ? "暂时不会被角色抽取，内容保留" : "重新放回抽取池"}</small></button>
+        <button class="danger-button" id="menuDeleteCardBtn" type="button">移入回收站<small>不会直接消失，之后可在回收站恢复</small></button>
+      </div>`);
+    if (card.assetId) $("menuViewCardImageBtn").addEventListener("click", () => openImage(card.assetId));
+    $("menuEditCardBtn").addEventListener("click", () => openCardForm(card.id));
+    $("menuToggleCardBtn").addEventListener("click", async () => {
+      await closeSheet();
+      await changeCardsEnabled([card], !isCardEnabled(card));
+    });
+    $("menuDeleteCardBtn").addEventListener("click", async () => {
+      await closeSheet();
+      await deleteCard(card.id);
+    });
+  }
+
+  function renderCards() {
+    const scrollView = $("view-cards");
+    const previousScroll = scrollView.scrollTop;
+    const hadContent = els.cardList.childElementCount > 0;
+    renderCardFilters();
+    const noun = libraryNoun();
+    const knowledge = libraryKind === "knowledge";
+    const imageLibrary = isImageLibrary();
+    const compact = !knowledge && state.settings.libraryCompact !== false;
+    $("cardToolsBtn").textContent = "管理";
+    $("cardDensityBtn").hidden = knowledge;
+    $("collapseAllCardsBtn").hidden = knowledge;
+    $("libraryFilterRow").hidden = knowledge;
+    els.cardList.classList.toggle("is-compact", compact);
+    $("cardDensityBtn").textContent = compact ? "紧凑" : "全文";
+    $("cardDensityBtn").title = compact ? "当前是紧凑列表，点一下切换完整展开" : "当前是全文展开，点一下切换紧凑列表";
+    document.querySelectorAll("[data-library-kind]").forEach(button => {
+      const active = button.dataset.libraryKind === libraryKind;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    const titles = { card: "字卡", dictionary: "词典", emoji: "emoji", kaomoji: "颜文字", sticker: "表情包", image: "图片", knowledge: "知识库" };
+    $("cardLibraryTitle").textContent = titles[libraryKind] || "字卡";
+    const newButton = $("newCardBtn");
+    newButton.setAttribute("aria-label", imageLibrary ? `添加${noun}` : `新建${noun}`);
+    newButton.title = imageLibrary ? `添加${noun}` : `新建${noun}`;
+    els.cardSearch.placeholder = knowledge ? "搜索标题、出处或正文" : `搜索${noun}内容或分组`;
     const keyword = els.cardSearch.value.trim().toLocaleLowerCase();
     const all = activeLibraryCards();
     const cards = filteredCards();
+    els.cardCount.textContent = `显示 ${cards.length} 张 · 启用 ${all.filter(isCardEnabled).length}/${all.length} 张`;
     if (knowledge) {
-      els.cardCount.textContent = `显示 ${cards.length} 张 · 启用 ${all.filter(isCardEnabled).length}/${all.length} 张`;
       els.cardList.innerHTML = cards.length
-        ? `<div class="knowledge-list">${cards.map(knowledgeLibraryItem).join("")}</div>`
+        ? `<div class="lib-knowledge-list">${cards.map(knowledgeLibraryItem).join("")}</div>`
         : emptyState("book", all.length ? "没有找到这些知识字卡" : "知识库还空着", all.length ? "换个标题或正文关键词试试。" : "把想复习的知识按标题和正文存下来，角色会在主动私聊时随机提醒你。", all.length ? "" : "new-knowledge", all.length ? "" : "新建第一张知识字卡");
+      if (hadContent) scrollView.scrollTop = previousScroll;
       return;
     }
     const prefs = cardCollapsePrefs();
@@ -1044,11 +1103,11 @@
     const allOwnersCollapsed = ownerIds.length > 0 && ownerIds.every(id => prefs.owners.includes(id));
     $("collapseAllCardsBtn").textContent = allOwnersCollapsed ? "全部展开" : "全部折叠";
     $("collapseAllCardsBtn").disabled = !ownerIds.length;
-    els.cardCount.textContent = `显示 ${cards.length} 张 · 启用 ${all.filter(isCardEnabled).length}/${all.length} 张`;
     if (!cards.length) {
-      els.cardList.innerHTML = emptyState("book", all.length ? `没有找到这些${noun}` : `${dictionary ? "词典" : "字卡仓库"}还空着`, all.length ? "换个关键词或筛选条件试试。" : `可以先一条一条写，也可以把整理好的${noun}按行批量导入。`, all.length ? "" : "batch-cards", all.length ? "" : `批量导入${noun}`);
+      els.cardList.innerHTML = emptyState("book", all.length ? `没有找到这些${noun}` : `${libraryKind === "dictionary" ? "词典" : noun}仓库还空着`, all.length ? "换个关键词或筛选条件试试。" : `可以先点右上角写一条，也可以从「管理」里批量导入。`, all.length ? "" : "batch-cards", all.length ? "" : `批量导入${noun}`);
       return;
     }
+    const listClass = kindListClass(imageLibrary);
     els.cardList.innerHTML = ownerIds.map(ownerId => {
       const ownerCards = cards.filter(card => cardOwnerKey(card) === ownerId);
       const allOwnerCards = all.filter(card => cardOwnerKey(card) === ownerId);
@@ -1056,23 +1115,25 @@
       const ownerName = ownerId === "shared" ? `公用${noun}` : `${character?.name || "未知角色"}专属`;
       const ownerCollapsed = !keyword && prefs.owners.includes(ownerId);
       const groups = [...new Set(ownerCards.map(card => card.group || "默认"))].sort((a, b) => a.localeCompare(b, "zh-CN"));
-      return `<section class="card-owner-section"><div class="card-owner-head"><button class="collapse-button owner-collapse" type="button" data-collapse-type="owner" data-collapse-key="${esc(ownerId)}" aria-expanded="${!ownerCollapsed}"><span class="collapse-arrow">${ownerCollapsed ? "▸" : "▾"}</span><span>${esc(ownerName)}</span><span class="collapse-count">${ownerCards.length} 张</span></button>${gateMarkup("owner", ownerId, allOwnerCards, `${ownerName}全部启用或禁用`)}</div><div class="card-owner-body" ${ownerCollapsed ? "hidden" : ""}>${groups.map(groupName => {
+      return `<section class="lib-owner"><div class="lib-owner-head"><button class="lib-owner-toggle" type="button" data-collapse-type="owner" data-collapse-key="${esc(ownerId)}" aria-expanded="${!ownerCollapsed}"><span class="collapse-arrow">${ownerCollapsed ? "▸" : "▾"}</span><span class="lib-owner-name">${esc(ownerName)}</span><span class="lib-owner-count">${ownerCards.length} 张</span></button>${gateMarkup("owner", ownerId, allOwnerCards, `${ownerName}全部启用或禁用`)}</div><div class="lib-owner-body" ${ownerCollapsed ? "hidden" : ""}>${groups.map(groupName => {
         const groupCards = ownerCards.filter(card => (card.group || "默认") === groupName);
         const allGroupCards = allOwnerCards.filter(card => (card.group || "默认") === groupName);
         const key = cardGroupKey(ownerId, groupName);
         const groupCollapsed = !keyword && prefs.groups.includes(key);
-        const listExpanded = !compact || Boolean(keyword) || compactOpenGroups.has(key);
+        const listExpanded = !compact || Boolean(keyword) || compactOpenGroups.has(key) || imageLibrary || libraryKind === "emoji" || libraryKind === "kaomoji";
         const visibleCards = listExpanded ? groupCards : groupCards.slice(0, 6);
         const moreButton = compact && !keyword && groupCards.length > 6
-          ? `<button class="show-more-cards" type="button" data-toggle-group-list="${esc(key)}">${listExpanded ? "收起本组" : `展开其余 ${groupCards.length - 6} 张`}</button>`
+          ? `<button class="lib-more-cards-btn" type="button" data-toggle-group-list="${esc(key)}">${listExpanded ? "收起本组" : `展开其余 ${groupCards.length - 6} 张`}</button>`
           : "";
-        return `<section class="card-group"><div class="card-group-head"><button class="collapse-button" type="button" data-collapse-type="group" data-collapse-key="${esc(key)}" aria-expanded="${!groupCollapsed}"><span class="collapse-arrow">${groupCollapsed ? "▸" : "▾"}</span><span>${esc(groupName)}</span><span class="collapse-count">${groupCards.length}</span></button><div class="group-head-actions"><button class="group-rename-button" type="button" data-rename-group="${esc(key)}">改名</button><button class="group-batch-button" type="button" data-batch-group="${esc(key)}" title="向${esc(groupName)}分组批量添加">＋ 批量</button>${gateMarkup("group", key, allGroupCards, `${ownerName}的${groupName}组启用或禁用`)}</div></div><div class="card-group-items${imageLibrary ? " media-grid" : ""}" ${groupCollapsed ? "hidden" : ""}>${visibleCards.map(card => cardLibraryItem(card, compact)).join("")}${moreButton}</div></section>`;
+        const stickerClass = libraryKind === "sticker" ? " is-sticker-grid" : "";
+        return `<section class="lib-group"><div class="lib-group-head"><button class="lib-group-toggle" type="button" data-collapse-type="group" data-collapse-key="${esc(key)}" aria-expanded="${!groupCollapsed}"><span class="collapse-arrow">${groupCollapsed ? "▸" : "▾"}</span><strong>${esc(groupName)}</strong><small>${groupCards.length}</small></button><div class="lib-group-actions"><button class="lib-more-btn" type="button" data-group-menu="${esc(key)}" aria-label="分组操作" title="分组启用、批量添加或改名">⋯</button></div></div><div class="lib-group-items ${listClass}${stickerClass}" ${groupCollapsed ? "hidden" : ""}>${visibleCards.map(card => cardLibraryItem(card, compact)).join("")}${moreButton}</div></section>`;
       }).join("")}</div></section>`;
     }).join("");
     els.cardList.querySelectorAll('input[data-partial="true"]').forEach(input => {
       input.indeterminate = true;
     });
     hydrateImages(els.cardList);
+    if (hadContent) scrollView.scrollTop = previousScroll;
   }
 
   function socialPerson(id) {
@@ -1433,7 +1494,7 @@
     const person = socialPerson(letter.characterId);
     openSheet("信件操作", `
       <div class="sheet-conversation-summary">${avatarMarkup(person, "small")}<div><strong>${esc(letter.direction === "sent" ? `寄给 ${name}` : name)}</strong><p>${esc(letterKindLabel(letter))} · ${esc(formatFullTime(letter.createdAt))}</p></div></div>
-      <div class="form-stack conversation-action-stack">
+      <div class="menu-action-stack">
         <button class="setting-button" id="replyLetterFromSheetBtn" type="button">${letter.direction === "sent" ? "再写一封给 ta" : "写回信"}</button>
         <button class="setting-button" id="toggleReadLetterBtn" type="button">${letter.read ? "标为未读" : "标为已读"}</button>
         <button class="danger-button" id="deleteLetterFromSheetBtn" type="button">移到回收站<small>不会直接消失，之后可在回收站恢复</small></button>
@@ -3031,16 +3092,27 @@
 
   function openCardTools() {
     const noun = libraryNoun();
-    openSheet("移动与导出", `
+    const knowledge = libraryKind === "knowledge";
+    const imageLibrary = isImageLibrary();
+    openSheet("仓库管理", `
       <div class="form-stack">
-        <p class="data-note">${isImageLibrary() ? "批量移动从当前筛选结果里勾选；图片本体请通过「我的 → 导出完整备份」保存。" : "批量移动从当前筛选结果里勾选；TXT导出可以单独选择一名角色和分组。"}</p>
-        <button class="setting-button" id="openBatchMoveBtn" type="button">批量移动${noun}</button>
-        <button class="setting-button" id="openBatchDeleteBtn" type="button">批量删除${noun}</button>
-        ${isImageLibrary() ? "" : '<button class="setting-button" id="openCardExportBtn" type="button">按角色／分组导出TXT</button>'}
+        <p class="data-note">${esc(libraryDescriptionText(libraryKind))}</p>
+        <div class="menu-action-stack">
+          ${knowledge ? "" : `
+            <button class="setting-button" id="openBatchImportFromToolsBtn" type="button">${imageLibrary ? `批量添加${noun}` : `批量导入${noun}`}<small>${imageLibrary ? "一次挑选多张图片加入仓库" : "一行一句，一次写进一批"}</small></button>
+            <button class="setting-button" id="openBatchMoveBtn" type="button">批量移动${noun}<small>从当前筛选结果里勾选，换归属或分组</small></button>
+            <button class="setting-button" id="openBatchDeleteBtn" type="button">批量删除${noun}<small>勾选后统一移入回收站，可恢复</small></button>
+            ${imageLibrary ? "" : '<button class="setting-button" id="openCardExportBtn" type="button">按角色／分组导出 TXT<small>单独选择角色与分组导出纯文本</small></button>'}`}
+          <button class="setting-button" id="openPresetFromToolsBtn" type="button">${knowledge ? "复习提示语与其他预设" : "情绪／意图、角色状态与已读预设"}<small>管理角色小注、状态与回执文案</small></button>
+        </div>
       </div>`);
-    $("openBatchMoveBtn").addEventListener("click", openBatchMove);
-    $("openBatchDeleteBtn").addEventListener("click", openBatchDelete);
-    if (!isImageLibrary()) $("openCardExportBtn").addEventListener("click", openCardExport);
+    if (!knowledge) {
+      $("openBatchImportFromToolsBtn").addEventListener("click", () => openBatchCards());
+      $("openBatchMoveBtn").addEventListener("click", openBatchMove);
+      $("openBatchDeleteBtn").addEventListener("click", openBatchDelete);
+      if (!imageLibrary) $("openCardExportBtn").addEventListener("click", openCardExport);
+    }
+    $("openPresetFromToolsBtn").addEventListener("click", openPresetLibrary);
   }
 
   function openBatchMove() {
@@ -5304,6 +5376,16 @@
         openCharacterForm(editCharacter.dataset.editCharacter);
         return;
       }
+      const groupMenuButton = target.closest("[data-group-menu]");
+      if (groupMenuButton) {
+        openGroupActions(groupMenuButton.dataset.groupMenu);
+        return;
+      }
+      const cardMenuButton = target.closest("[data-card-menu]");
+      if (cardMenuButton) {
+        openCardItemMenu(cardMenuButton.dataset.cardMenu);
+        return;
+      }
       const renameGroupButton = target.closest("[data-rename-group]");
       if (renameGroupButton) {
         openRenameGroup(renameGroupButton.dataset.renameGroup);
@@ -5604,9 +5686,7 @@
       if (letter) openLetterComposer(letter.characterId);
     });
     $("newCardBtn").addEventListener("click", () => openCardForm());
-    $("batchCardsBtn").addEventListener("click", () => openBatchCards());
     $("cardToolsBtn").addEventListener("click", openCardTools);
-    $("presetLibraryBtn").addEventListener("click", openPresetLibrary);
     $("cardDensityBtn").addEventListener("click", async () => {
       state.settings.libraryCompact = state.settings.libraryCompact === false;
       compactOpenGroups.clear();
@@ -5618,7 +5698,9 @@
     document.querySelectorAll("[data-library-kind]").forEach(button => {
       button.addEventListener("click", () => {
         libraryKind = ["card", "dictionary", "emoji", "kaomoji", "sticker", "image", "knowledge"].includes(button.dataset.libraryKind) ? button.dataset.libraryKind : "card";
+        compactOpenGroups.clear();
         renderCards();
+        $("view-cards").scrollTop = 0;
       });
     });
     $("editProfileBtn").addEventListener("click", openProfileForm);
